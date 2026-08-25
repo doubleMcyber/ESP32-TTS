@@ -1,0 +1,17 @@
+# Local tool environments and ESP-IDF outputs
+.venv/
+build/
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+
+# Raw board backups can contain private data and must stay local.
+backups/**/*.bin
+
+# Local capture artifacts are retained on disk but not committed by default.
+runs/**/*.wav
+runs/**/*.pcm
+
+# macOS
+.DS_Store

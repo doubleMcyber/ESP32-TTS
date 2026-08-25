@@ -1,10 +1,12 @@
 # Local tool environments and ESP-IDF outputs
 .venv/
+.tools/
+__pycache__/
 build/
 managed_components/
-dependencies.lock
 sdkconfig
 sdkconfig.old
+third_party/sanotts/mcu/*_test
 
 # Raw board backups can contain private data and must stay local.
 backups/**/*.bin

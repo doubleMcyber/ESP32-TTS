@@ -41,18 +41,46 @@ removed the incomplete output. Repeating once at its default baud completed in
 - CMake: 4.3.4
 - Ninja: 1.13.0.git.kitware.jobserver-pipe-1
 - Arduino CLI: 1.5.1; no platform cores installed at inventory time
-- ESP-IDF: pending installation/pinning
+- ESP-IDF: v6.0.2 installed locally; upstream tag resolves to commit
+  `7101770dc6db2667b3c477cc31365dd1acd6db4e`
+- ESP-NN: component-manager release 1.2.7, pinned by `dependencies.lock`
+- ESP-IDF's zsh activation helper aborted once during interpreter shutdown with
+  `bool_dealloc`; the same invocation still configured and built successfully.
+  This host-only activation anomaly did not affect generated artifacts.
 
 ## Firmware and model provenance
 
-- sanoTTS repository and commit: pending authoritative upstream inspection
-- ESP32-S3 port commit: pending
-- `front_q8.bin` SHA-256 and size: pending
-- `model_q8.bin` SHA-256 and size: pending
+- sanoTTS repository: `https://github.com/Ampixa/sanoTTS.git`
+- sanoTTS and ESP32-S3 port commit:
+  `27c912252befc9230ddbba43f49f7b3374bc0436`
+- `front_q8.bin`: 280,288 bytes; SHA-256
+  `921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8`
+- `model_q8.bin`: 399,544 bytes; SHA-256
+  `e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417`
+- Golden fixed input: 80 Piper IDs, 134 latent frames, 34,304 expected
+  samples at 22,050 Hz
+- Vendored host gate: `make -C third_party/sanotts/mcu test`
+- Verified host result: correlation 0.989148, `PASS`
 - Firmware commit/tag: pending physical neural-WAV checkpoint
 
 ## N8R2 configuration contract
 
 The build must target exactly 8 MB Quad flash and 2 MB Quad PSRAM. PSRAM is to
 run at a supported Quad speed (initially 40 MHz). No Octal-PSRAM configuration
-is acceptable. These settings remain pending firmware/runtime verification.
+is acceptable.
+
+The first clean ESP-IDF build completed successfully. Generated `sdkconfig`
+confirmed ESP32-S3, 240 MHz CPU, 8 MB flash, QIO selection, 40 MHz flash,
+2 MB Quad PSRAM at 40 MHz, and native USB Serial/JTAG console. No Octal PSRAM
+mode was enabled. ESP-IDF intentionally puts `DIO` in the image header for a
+QIO/QOUT build; its bootloader then upgrades flash access to Quad mode.
+
+- Application image: 867,424 bytes (`0xd3c60`)
+- Application partition: 8,257,536 bytes (`0x7e0000`)
+- Static DIRAM use: 267,257 / 341,760 bytes (78.2%)
+- Static arena: 163,840 bytes (`0x28000`), internal DRAM
+- Remaining static DIRAM: 74,503 bytes
+
+These build facts are verified. Boot, PSRAM initialization, available runtime
+heap, synthesis, serial transfer, and audio quality remain pending physical
+verification on the attached board.

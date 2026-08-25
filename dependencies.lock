@@ -1,0 +1,20 @@
+dependencies:
+  espressif/esp-nn:
+    component_hash: 75806376ea082118ba695e0350e084d449ab25d88d26b4550747c35183e164ce
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.2'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.2.7
+  idf:
+    source:
+      type: idf
+    version: 6.0.2
+direct_dependencies:
+- espressif/esp-nn
+manifest_hash: ea2dbc5f864c167b1841c269acac8cfa33ebc2ef1c1f312b4a7ffb0ecff2419e
+target: esp32s3
+version: 3.0.0

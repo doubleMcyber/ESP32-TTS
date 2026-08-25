@@ -9,6 +9,8 @@
 #include "esp_psram.h"
 #include "esp_random.h"
 #include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "snt_tts.h"
 
 #define ARENA_BYTES (160U * 1024U)
@@ -215,7 +217,11 @@ void app_main(void)
 
     char command[64];
     for (;;) {
-        if (fgets(command, sizeof(command), stdin) == NULL) continue;
+        if (fgets(command, sizeof(command), stdin) == NULL) {
+            clearerr(stdin);
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
         char nonce[17] = {0};
         if (sscanf(command, "S %16[0-9a-fA-F]", nonce) != 1 || strlen(nonce) != 16) {
             printf("SNT ERROR expected: S <16-hex-nonce>\n");

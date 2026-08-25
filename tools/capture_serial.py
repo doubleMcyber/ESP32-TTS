@@ -8,9 +8,11 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import re
 import secrets
+import select
 import struct
 import sys
 import time
@@ -617,7 +619,57 @@ def autodetect_port() -> str:
     return matches[0]
 
 
+class MacOSRawSerial:
+    """Raw ACM transport that never issues DTR/RTS modem-control ioctls."""
+
+    def __init__(self, port: str, baud: int, timeout: float = 0.25) -> None:
+        import termios
+        import tty
+
+        speed = getattr(termios, f"B{baud}", None)
+        if speed is None:
+            raise CaptureError(f"macOS termios does not support baud rate {baud}")
+        self._termios = termios
+        self._timeout = timeout
+        self._fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        try:
+            tty.setraw(self._fd, when=termios.TCSANOW)
+            attributes = termios.tcgetattr(self._fd)
+            attributes[2] |= termios.CLOCAL | termios.CREAD
+            attributes[2] &= ~termios.HUPCL
+            attributes[2] &= ~getattr(termios, "CRTSCTS", 0)
+            attributes[4] = speed
+            attributes[5] = speed
+            termios.tcsetattr(self._fd, termios.TCSANOW, attributes)
+        except Exception:
+            os.close(self._fd)
+            self._fd = -1
+            raise
+
+    def write(self, data: bytes) -> int:
+        return os.write(self._fd, data)
+
+    def flush(self) -> None:
+        self._termios.tcdrain(self._fd)
+
+    def read(self, size: int) -> bytes:
+        readable, _, _ = select.select([self._fd], [], [], self._timeout)
+        if not readable:
+            return b""
+        try:
+            return os.read(self._fd, size)
+        except BlockingIOError:
+            return b""
+
+    def close(self) -> None:
+        if self._fd >= 0:
+            os.close(self._fd)
+            self._fd = -1
+
+
 def open_serial(port: str, baud: int):
+    if sys.platform == "darwin":
+        return MacOSRawSerial(port, baud)
     try:
         import serial
     except ImportError as exc:

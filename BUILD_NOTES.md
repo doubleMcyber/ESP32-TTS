@@ -172,8 +172,8 @@ changing the Mac network:
 
 | Phrase | Run | Duration | RTF | Arena peak | PCM SHA-256 |
 | --- | --- | ---: | ---: | ---: | --- |
-| `Please read item one.` | `runs/20260826T011927.308719Z/` | 1.172608 s | 0.450134 | 113,712 | `e335c856...15a4d` |
-| `This audio is newly synthesized.` | `runs/20260826T011928.529756Z/` | 2.136236 s | 0.411906 | 143,248 | `7a09fbcb...a5de0` |
+| `Please read item one.` | `runs/20260826T012308.038998Z/` | 1.172608 s | 0.447799 | 113,712 | `e335c856...15a4d` |
+| `This audio is newly synthesized.` | `runs/20260826T012309.277037Z/` | 2.136236 s | 0.411887 | 143,248 | `7a09fbcb...a5de0` |
 
 Both captures are mono 22,050 Hz PCM16, non-silent, unclipped, and satisfy the
 declared phrase hash, frame count, sample count, and CRC. Internal free heap
@@ -186,6 +186,8 @@ boot (`5c62e4424ddabf52`) in runs `20260826T012104` through
 `20260826T012109`. All eight physical captures passed. Across the full set,
 RTF ranged from 0.411906 to 0.450134, arena peak ranged from 113,712 to 143,248
 bytes, internal free heap settled at 49,011 bytes, and PSRAM remained stable.
+The two headline captures above were repeated after commit and report clean
+firmware source `serial-neural-wav-v1-2-g7bec2aa`.
 
 Final phone airplane-mode playback of two different phrases and the required
 three cold boots remain pending until the user can perform the physical steps.

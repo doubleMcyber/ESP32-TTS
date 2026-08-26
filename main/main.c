@@ -11,6 +11,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "demo_phrase.h"
 #include "snt_tts.h"
 
 #define ARENA_BYTES (160U * 1024U)
@@ -24,16 +25,11 @@
 
 #define FRONT_SHA256 "921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8"
 #define MODEL_SHA256 "e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417"
-#define IDS_SHA256 "da15059e144fc229dac2a88dd7eab0b0f27bd8c3c8da519c5acd69fe3b7d1f8a"
 
 extern const unsigned char front_start[] asm("_binary_front_q8_bin_start");
 extern const unsigned char front_end[] asm("_binary_front_q8_bin_end");
 extern const unsigned char model_start[] asm("_binary_model_q8_bin_start");
 extern const unsigned char model_end[] asm("_binary_model_q8_bin_end");
-extern const unsigned char ids_start[] asm("_binary_e2e_ids_bin_start");
-extern const unsigned char ids_end[] asm("_binary_e2e_ids_bin_end");
-extern const unsigned char durs_start[] asm("_binary_e2e_durs_bin_start");
-extern const unsigned char durs_end[] asm("_binary_e2e_durs_bin_end");
 
 extern void snt_port_esp32s3_start_worker(void);
 
@@ -131,22 +127,13 @@ static int send_error(uint32_t seq, const char *nonce, const char *message)
     return write_frame(FRAME_ERROR, seq, json, (uint32_t)n);
 }
 
-static int run_golden(const char *nonce, const char *boot_id)
+static int run_demo(const char *nonce, const char *boot_id)
 {
     const size_t front_bytes = (size_t)(front_end - front_start);
     const size_t model_bytes = (size_t)(model_end - model_start);
-    const size_t ids_bytes = (size_t)(ids_end - ids_start);
-    const size_t durs_bytes = (size_t)(durs_end - durs_start);
-    if (front_bytes != 280288 || model_bytes != 399544 || ids_bytes != 320 || durs_bytes != 320) {
-        return send_error(0, nonce, "embedded fixture size mismatch");
+    if (front_bytes != 280288 || model_bytes != 399544) {
+        return send_error(0, nonce, "embedded model size mismatch");
     }
-
-    const int32_t *ids = (const int32_t *)ids_start;
-    const int32_t *durs = (const int32_t *)durs_start;
-    const int n_ids = (int)(ids_bytes / sizeof(ids[0]));
-    uint32_t expected_frames = 0;
-    for (int i = 0; i < n_ids; ++i) expected_frames += (uint32_t)durs[i];
-    const uint32_t expected_samples = expected_frames * 256U;
 
     const size_t internal_before = internal_free();
     const size_t psram_before = psram_free();
@@ -157,11 +144,13 @@ static int run_golden(const char *nonce, const char *boot_id)
         "\"bits_per_sample\":16,\"expected_samples\":%" PRIu32 ","
         "\"input_ids_sha256\":\"%s\",\"front_sha256\":\"%s\","
         "\"model_sha256\":\"%s\",\"firmware_commit\":\"%s\","
+        "\"phrase\":\"%s\","
         "\"boot_id\":\"%s\",\"reset_reason\":%d,"
         "\"arena_bytes\":%u,\"kernel_path\":\"simd-dualcore\","
-        "\"duration_override\":true}",
-        nonce, SAMPLE_RATE, expected_samples, IDS_SHA256, FRONT_SHA256,
-        MODEL_SHA256, FIRMWARE_COMMIT, boot_id, (int)esp_reset_reason(), ARENA_BYTES);
+        "\"duration_override\":false}",
+        nonce, SAMPLE_RATE, (uint32_t)DEMO_EXPECTED_SAMPLES,
+        DEMO_PHRASE_IDS_SHA256, FRONT_SHA256, MODEL_SHA256, FIRMWARE_COMMIT,
+        DEMO_PHRASE_TEXT, boot_id, (int)esp_reset_reason(), ARENA_BYTES);
     if (begin_len < 0 || begin_len >= (int)sizeof(begin)) return -1;
 
     pcm_sink_t sink = {.seq = 0, .pcm_crc32 = 0, .samples = 0, .failed = 0};
@@ -172,13 +161,17 @@ static int run_golden(const char *nonce, const char *boot_id)
         .dec_blob = model_start,
         .arena = s_arena,
         .arena_size = sizeof(s_arena),
-        .dur_override = durs,
+        .dur_override = NULL,
     };
     snt_stats stats = {0};
-    int rc = snt_synthesize(&config, ids, n_ids, pcm_callback, &sink, &stats);
+    int rc = snt_synthesize(&config, DEMO_PHRASE_IDS, DEMO_PHRASE_ID_COUNT,
+                            pcm_callback, &sink, &stats);
     const size_t internal_after = internal_free();
     const size_t psram_after = psram_free();
     if (rc != 0 || sink.failed) return send_error(sink.seq, nonce, "synthesis or serial stream failed");
+    if (stats.frames != DEMO_EXPECTED_FRAMES || stats.samples != DEMO_EXPECTED_SAMPLES) {
+        return send_error(sink.seq, nonce, "demo duration contract mismatch");
+    }
 
     const double audio_ms = (double)stats.samples * 1000.0 / SAMPLE_RATE;
     const double rtf = audio_ms > 0.0 ? (double)stats.elapsed_us / (audio_ms * 1000.0) : 0.0;
@@ -228,7 +221,7 @@ void app_main(void)
             continue;
         }
         esp_log_level_set("*", ESP_LOG_NONE);
-        int rc = run_golden(nonce, boot_id);
+        int rc = run_demo(nonce, boot_id);
         esp_log_level_set("*", ESP_LOG_ERROR);
         if (rc != 0) printf("SNT ERROR stream write failed rc=%d\n", rc);
         else printf("SNT READY nonce=%s\n", nonce);

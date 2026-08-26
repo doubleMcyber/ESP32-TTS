@@ -57,8 +57,17 @@ removed the incomplete output. Repeating once at its default baud completed in
   `921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8`
 - `model_q8.bin`: 399,544 bytes; SHA-256
   `e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417`
-- Golden fixed input: 80 Piper IDs, 134 latent frames, 34,304 expected
-  samples at 22,050 Hz
+- Upstream regression fixture: 80 Piper IDs, 134 latent frames, 34,304
+  samples at 22,050 Hz. The input itself stops mid-word and has no EOS marker,
+  so it remains an immutable numerical regression fixture but is not used as
+  the audible demo.
+- Complete demo phrase: `Please read item one.`; 53 Piper IDs including
+  punctuation and EOS; ID SHA-256
+  `391054e1d3e41cfc03d13c014cd590e681de55bd5276a6bd7ef77d0e9a7c70e9`.
+  The firmware uses the neural duration head (`duration_override=false`).
+- Portable-host demo reference: 101 latent frames, 25,856 float32 samples;
+  SHA-256
+  `dab361079e7edc6a0482344ddaaaa94fb111fb223437b029e4e800cb06c9beec`.
 - Vendored host gate: `make -C third_party/sanotts/mcu test`
 - Verified host result: correlation 0.989148, `PASS`
 - Firmware commit/tag: pending physical neural-WAV checkpoint
@@ -81,6 +90,35 @@ QIO/QOUT build; its bootloader then upgrades flash access to Quad mode.
 - Static arena: 163,840 bytes (`0x28000`), internal DRAM
 - Remaining static DIRAM: 74,503 bytes
 
-These build facts are verified. Boot, PSRAM initialization, available runtime
-heap, synthesis, serial transfer, and audio quality remain pending physical
-verification on the attached board.
+## Preliminary complete-phrase physical proof
+
+The pre-commit firmware `4ac8976-dirty` was built, flashed, and captured on the
+attached board as `runs/20260826T000159.685291Z`. This is preliminary evidence,
+not one of the required post-commit cold-boot runs.
+
+- 25,856 PCM16 samples, 22,050 Hz mono, 1.172608 seconds
+- Physical-vs-portable-host correlation: 0.999999984
+- PCM RMS 1,618.651; peak 9,053; clipping 0%
+- Synthesis 746,687 microseconds; real-time factor 0.636775
+- Arena peak 162,464 / 163,840 bytes
+- Internal free heap before/after: 169,547 / 169,547 bytes
+- PSRAM free before/after: 2,095,000 / 2,095,000 bytes
+- User listening result: the full phrase was understood and mostly
+  intelligible; the voice was very raspy and faded at the end. This quality
+  limitation is accepted for the serial checkpoint and remains improvement
+  work, not a claim of natural speech.
+
+The exact local build/flash environment is activated with:
+
+```sh
+export IDF_TOOLS_PATH="$PWD/.tools/espressif"
+source .tools/esp-idf-v6.0.2/export.sh
+idf.py build
+idf.py -p /dev/cu.usbmodem1101 flash
+```
+
+ESP-IDF's activation helper still prints the previously recorded
+`bool_dealloc` shutdown error after exporting a usable environment. Both build
+and flash complete successfully afterward. Boot, Quad-PSRAM initialization,
+streamed synthesis, WAV capture, and the measured heaps above are physically
+verified. Three post-commit cold boots are still pending.

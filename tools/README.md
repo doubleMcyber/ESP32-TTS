@@ -1,11 +1,16 @@
 # Serial capture
 
-Install the sole host dependency and capture the fixed-golden checkpoint:
+Install the sole host dependency and capture the complete fixed-phrase demo:
 
 ```bash
 python3 -m pip install -r tools/requirements.txt
-python3 tools/capture_serial.py --correlate
+python3 tools/capture_demo.py --correlate
 ```
+
+`capture_demo.py` reuses the framed transport and validation implementation in
+`capture_serial.py`, but loads `demo/contract.json` and the complete phrase
+`Please read item one.`. The upstream golden fixture and its validator remain
+available as an immutable regression check.
 
 The utility auto-detects exactly one Espressif USB Serial/JTAG device with VID
 `0x303a` and PID `0x1001`. Use `--port /dev/cu.usbmodem…` to select a device
@@ -22,5 +27,19 @@ backend and the serial transport on other hosts.
 Run the hardware-free verification with:
 
 ```bash
+python3 tools/capture_demo.py --self-test
 python3 tools/capture_serial.py --self-test
+```
+
+Regenerate the demo's host reference from the portable neural runtime with:
+
+```bash
+cc -O2 -std=c99 -Wall -DFSD_FAST_MATH \
+  -Idemo -Ithird_party/sanotts/mcu/include -Ithird_party/sanotts/mcu/src \
+  tools/render_demo_reference.c third_party/sanotts/mcu/src/snt_tts.c \
+  third_party/sanotts/mcu/src/snt_kernels_ref.c \
+  third_party/sanotts/mcu/ports/host/snt_port_host.c -lm \
+  -o /tmp/render_demo_reference
+/tmp/render_demo_reference \
+  third_party/sanotts/mcu/test/fixtures/en_us_r7 demo/reference_audio.bin
 ```

@@ -9,13 +9,12 @@ idf_component_register(
         "${SANOTTS_ROOT}/ports/esp32s3/sn_matvec_s8_esp32s3.S"
     INCLUDE_DIRS
         "."
+        "${CMAKE_SOURCE_DIR}/demo"
         "${SANOTTS_ROOT}/include"
         "${SANOTTS_ROOT}/src"
     EMBED_FILES
         "${SANOTTS_FIXTURE}/front_q8.bin"
         "${SANOTTS_FIXTURE}/model_q8.bin"
-        "${SANOTTS_FIXTURE}/e2e_ids.bin"
-        "${SANOTTS_FIXTURE}/e2e_durs.bin"
     PRIV_REQUIRES
         esp_psram
         esp_timer

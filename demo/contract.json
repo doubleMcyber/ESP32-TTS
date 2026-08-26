@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "phrase": "Please read item one.",
+  "ids_count": 53,
+  "expected_frames": 101,
+  "expected_samples": 25856,
+  "sample_rate": 22050,
+  "sha256": {
+    "ids_le_i32": "391054e1d3e41cfc03d13c014cd590e681de55bd5276a6bd7ef77d0e9a7c70e9",
+    "reference_audio_f32": "dab361079e7edc6a0482344ddaaaa94fb111fb223437b029e4e800cb06c9beec",
+    "front_q8": "921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8",
+    "model_q8": "e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417"
+  }
+}

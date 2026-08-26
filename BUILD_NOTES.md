@@ -218,3 +218,25 @@ transport, and float-to-PCM16 conversion do not introduce them. Upstream HEAD
 was also rechecked and still resolves to the pinned commit
 `27c912252befc9230ddbba43f49f7b3374bc0436`; no newer upstream quality fix was
 available to adopt.
+
+## Final phone acceptance
+
+On 2026-08-26 the user confirmed completion of all three required cold-boot
+cycles from an airplane-mode phone connected only to `ESP32-Neural-TTS`. In
+every cycle, `Please read item one.` and `This audio is newly synthesized.`
+both played completely, the page showed valid neural-inference telemetry, and
+the phone had no upstream internet route. The user also confirmed recording
+the required 45--60 second backup video; it is retained outside the repository.
+
+An independent USB capture immediately after that confirmation passed at
+`runs/20260826T072449.075632Z/`. It reported reset reason `1`
+(`ESP_RST_POWERON`), boot ID `784abd55fc3ece6a`, firmware
+`serial-neural-wav-v1-6-gacd2b7e`, stable internal and PSRAM heaps, 25,856
+samples at 22,050 Hz, RTF 0.444321, and correlation 0.999999984. The accepted
+PCM SHA-256 remained `e335c856...15a4d`.
+
+All firmware build inputs at the final evidence commit are unchanged from
+source commit `acd2b7e`. The demonstrated application binary SHA-256 is
+`295c0f49e933296fcb23dee4bb0332a0f756e986165e7c1e8fdcb6f27131e2bc`.
+Release tag `offline-neural-tts-demo-v1` identifies this accepted state and
+records the exact demonstrated source and binary identities.

@@ -85,8 +85,11 @@ The complete two-phrase, three-cold-boot acceptance and video sequence is in
 - A 32-run USB soak preserved eight deterministic PCM hashes with no internal
   heap loss; measured RTF was approximately 0.412–0.444.
 - A preliminary physical HTTP request returned a valid chunked WAV.
-- Final phone airplane-mode playback across three cold boots and the backup
-  video are still pending. No final demonstration tag exists yet.
+- The user confirmed two complete phone-played phrases, valid telemetry, and
+  no upstream route after each of three cold boots.
+- The required backup video was recorded and retained outside the repository.
+- Tag `offline-neural-tts-demo-v1` identifies the accepted release and exact
+  demonstrated firmware source.
 
-Do not call the project complete or create the final tag until those remaining
-physical checks pass.
+The voice remains intentionally described as intelligible but raspy; this is
+not arbitrary-text TTS or a complete voice assistant.

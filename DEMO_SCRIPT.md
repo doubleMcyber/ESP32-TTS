@@ -39,15 +39,23 @@ Repeat this complete sequence three times:
 
 | Cold boot | First phrase audible | Second phrase audible | Telemetry valid | Offline confirmed |
 | --- | --- | --- | --- | --- |
-| 1 | pending | pending | pending | pending |
-| 2 | pending | pending | pending | pending |
-| 3 | pending | pending | pending | pending |
+| 1 | pass (user-confirmed) | pass (user-confirmed) | pass (user-confirmed) | pass (user-confirmed) |
+| 2 | pass (user-confirmed) | pass (user-confirmed) | pass (user-confirmed) | pass (user-confirmed) |
+| 3 | pass (user-confirmed) | pass (user-confirmed) | pass (user-confirmed) | pass (user-confirmed) |
+
+Acceptance was confirmed by the user on 2026-08-26 after completing the full
+sequence above. Both phrases played completely after every cold boot, the
+displayed telemetry was valid, and the airplane-mode phone had no upstream
+route. The per-run screen values are retained in the backup video rather than
+manually transcribed here.
 
 Stop and preserve evidence if any WAV is truncated, either phrase is missing,
 the page fails to return to ready, a heap decreases across requests, or the
 phone obtains an upstream route.
 
 ## 45–60 second backup video
+
+Status: recorded (user-confirmed; retained outside this repository).
 
 1. Show airplane mode and the `ESP32-Neural-TTS` Wi-Fi connection.
 2. Show the local `192.168.4.1` page and its constrained-input/offline claim.
@@ -57,5 +65,5 @@ phone obtains an upstream route.
 5. Finish on the telemetry panel showing model sizes, heaps, duration, RTF,
    firmware commit, and the scalar/SIMD/dual-core path indicators.
 
-Do not claim natural speech quality, arbitrary text support, a complete voice
-assistant, or final acceptance until all three cold-boot rows pass.
+Do not claim natural speech quality, arbitrary text support, or a complete
+voice assistant.

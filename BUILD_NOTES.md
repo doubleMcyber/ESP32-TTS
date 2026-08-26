@@ -70,7 +70,8 @@ removed the incomplete output. Repeating once at its default baud completed in
   `dab361079e7edc6a0482344ddaaaa94fb111fb223437b029e4e800cb06c9beec`.
 - Vendored host gate: `make -C third_party/sanotts/mcu test`
 - Verified host result: correlation 0.989148, `PASS`
-- Firmware commit/tag: pending physical neural-WAV checkpoint
+- Demonstrated firmware commit: `01dbb64`
+- Serial checkpoint tag: `serial-neural-wav-v1`
 
 ## N8R2 configuration contract
 
@@ -121,4 +122,25 @@ ESP-IDF's activation helper still prints the previously recorded
 `bool_dealloc` shutdown error after exporting a usable environment. Both build
 and flash complete successfully afterward. Boot, Quad-PSRAM initialization,
 streamed synthesis, WAV capture, and the measured heaps above are physically
-verified. Three post-commit cold boots are still pending.
+verified.
+
+## Three-cold-boot serial checkpoint
+
+The exact committed firmware `01dbb64` passed after three separate USB power
+removals. Every run reported reset reason `1` (`ESP_RST_POWERON`), a unique
+boot ID, the complete phrase contract, predicted neural durations, and the
+same accepted PCM SHA-256
+`e335c8564c19c12809b317013be019835262f886594b1d283d0f4e849fa15a4d`.
+
+| Run | Boot ID | RTF | Evidence |
+| --- | --- | ---: | --- |
+| 1 | `bcca4ccec7d40c5a` | 0.637151 | `runs/20260826T001152.946280Z/` |
+| 2 | `9bcb37e8d3894f68` | 0.637043 | `runs/20260826T001232.898539Z/` |
+| 3 | `0ad0389877294b0e` | 0.636910 | `runs/20260826T001718.306602Z/` |
+
+For all three runs: 25,856 samples, 1.172608 seconds, RMS 1,618.651,
+peak 9,053, clipping 0%, correlation 0.999999984, arena peak
+162,464 / 163,840 bytes, unchanged internal/PSRAM heap, and a valid mono
+22,050 Hz PCM16 WAV. The user understood the complete phrase during the
+preliminary playback; the recorded raspy/fading quality limitation still
+applies.

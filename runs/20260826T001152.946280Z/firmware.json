@@ -1,0 +1,33 @@
+{
+  "begin": {
+    "arena_bytes": 163840,
+    "bits_per_sample": 16,
+    "boot_id": "bcca4ccec7d40c5a",
+    "channels": 1,
+    "duration_override": false,
+    "expected_samples": 25856,
+    "firmware_commit": "01dbb64",
+    "front_sha256": "921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8",
+    "input_ids_sha256": "391054e1d3e41cfc03d13c014cd590e681de55bd5276a6bd7ef77d0e9a7c70e9",
+    "kernel_path": "simd-dualcore",
+    "model_sha256": "e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417",
+    "nonce": "5f3e8edb826987e8",
+    "phrase": "Please read item one.",
+    "reset_reason": 1,
+    "sample_rate": 22050
+  },
+  "end": {
+    "arena_peak": 162464,
+    "audio_ms": 1172.608,
+    "elapsed_us": 747128,
+    "frames": 101,
+    "internal_free_after": 169547,
+    "internal_free_before": 169547,
+    "nonce": "5f3e8edb826987e8",
+    "pcm_crc32": 4078895227,
+    "psram_free_after": 2095000,
+    "psram_free_before": 2095000,
+    "rtf": 0.637151,
+    "samples": 25856
+  }
+}

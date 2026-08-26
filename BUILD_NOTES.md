@@ -197,3 +197,24 @@ every synthesis. The soak created no repository artifacts.
 
 Final phone airplane-mode playback of two different phrases and the required
 three cold boots remain pending until the user can perform the physical steps.
+
+## Exact current candidate and audio-quality diagnosis
+
+Commit `acd2b7e` was rebuilt and flashed over USB without changing the Mac
+network. The board identified itself as
+`serial-neural-wav-v1-6-gacd2b7e`. Post-flash captures
+`runs/20260826T013754.300607Z/` and `runs/20260826T013755.087588Z/` verified
+the 1.173-second baseline and 2.136-second phrase 5 at RTF 0.450471 and
+0.411674, respectively. Both were unclipped and retained their established
+PCM hashes.
+
+The baseline's portable float reference and physical PCM16 capture have the
+same 50 ms tail envelope, spectral centroid (1,134 Hz), and energy above 4 kHz
+(10.18%). Their maximum absolute sample conversion error is 0.00001531 and
+correlation is 0.999999984. The final 73 ms is below -30 dB relative to the
+loudest 50 ms window in both outputs. Therefore the reported rasp and natural
+end decay are present in the portable neural reference; USB framing, WAV
+transport, and float-to-PCM16 conversion do not introduce them. Upstream HEAD
+was also rechecked and still resolves to the pinned commit
+`27c912252befc9230ddbba43f49f7b3374bc0436`; no newer upstream quality fix was
+available to adopt.

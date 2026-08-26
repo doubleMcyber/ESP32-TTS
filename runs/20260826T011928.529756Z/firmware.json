@@ -1,0 +1,33 @@
+{
+  "begin": {
+    "arena_bytes": 163840,
+    "bits_per_sample": 16,
+    "boot_id": "5c62e4424ddabf52",
+    "channels": 1,
+    "duration_override": false,
+    "expected_samples": 47104,
+    "firmware_commit": "serial-neural-wav-v1-1-g9ef2b48-dirty",
+    "front_sha256": "921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8",
+    "input_ids_sha256": "187d7e0de51f83d0470ee58bf9b179de6cc01e580bab01e7357df31c0a69ba06",
+    "kernel_path": "simd-dualcore",
+    "model_sha256": "e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417",
+    "nonce": "ae1a128b4323d431",
+    "phrase": "This audio is newly synthesized.",
+    "reset_reason": 11,
+    "sample_rate": 22050
+  },
+  "end": {
+    "arena_peak": 143248,
+    "audio_ms": 2136.236,
+    "elapsed_us": 879928,
+    "frames": 184,
+    "internal_free_after": 49011,
+    "internal_free_before": 49003,
+    "nonce": "ae1a128b4323d431",
+    "pcm_crc32": 3301905221,
+    "psram_free_after": 2094836,
+    "psram_free_before": 2094836,
+    "rtf": 0.411906,
+    "samples": 47104
+  }
+}

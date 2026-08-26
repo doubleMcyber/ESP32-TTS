@@ -973,15 +973,12 @@ int snt_synthesize(const snt_config *cfg,
      * its own arena block (arena still has headroom) */
     /* essentials BEFORE opportunistic residency (priority inversion
      * starved the tile buffers on the ESP32-C3's 131 KB arena) */
+    size_t mark_decoder = g_arena_top;
     float *dwcol = (float *)aa((size_t)FSD_DIM * 4);
     (void)dwcol;
     float *tile_c = (float *)aa((size_t)FSD_DIM * TILE * 4);
     float *tile_h2 = (float *)aa((size_t)FSD_PW_HIDDEN * TILE * 4);
     float *tile_f2 = (float *)aa((size_t)(FSD_FILM_RANK + 2 * FSD_DIM) * TILE * 4);
-    signed char *rbuf_ho = (signed char *)aa_try((size_t)FSD_BINS * 3 * Q8_HEAD_OUT_N16 + 16);
-    const signed char *ho_res = res_copy(DQ(Q8OFF_HEAD_OUT_W8), (size_t)FSD_BINS * 3 * Q8_HEAD_OUT_N16, rbuf_ho);
-    signed char *rbuf_hi = (signed char *)aa_try((size_t)FSD_HEAD_RANK * Q8_HEAD_IN_N16 + 16);
-    const signed char *hi_res = res_copy(DQ(Q8OFF_HEAD_IN_W8), (size_t)FSD_HEAD_RANK * Q8_HEAD_IN_N16, rbuf_hi);
     signed char *rbuf_pre = (signed char *)aa_try((size_t)FSD_DIM * Q8_PRE_N16 + 16);
     const signed char *pre_res = res_copy(DQ(Q8OFF_PRE_W8), (size_t)FSD_DIM * Q8_PRE_N16, rbuf_pre);
     signed char *rbuf_pw0 = (signed char *)aa_try((size_t)FSD_PW_HIDDEN * Q8_B0_PW0_N16 + 16);
@@ -1091,6 +1088,13 @@ int snt_synthesize(const snt_config *cfg,
     }
 
     /* fused head + ring OLA + on-the-fly corr */
+    /* Tile buffers and pointwise weights are now dead. Reuse their arena
+     * region so long utterances retain SIMD residency in both phases. */
+    g_arena_top = mark_decoder;
+    signed char *rbuf_ho = (signed char *)aa_try((size_t)FSD_BINS * 3 * Q8_HEAD_OUT_N16 + 16);
+    const signed char *ho_res = res_copy(DQ(Q8OFF_HEAD_OUT_W8), (size_t)FSD_BINS * 3 * Q8_HEAD_OUT_N16, rbuf_ho);
+    signed char *rbuf_hi = (signed char *)aa_try((size_t)FSD_HEAD_RANK * Q8_HEAD_IN_N16 + 16);
+    const signed char *hi_res = res_copy(DQ(Q8OFF_HEAD_IN_W8), (size_t)FSD_HEAD_RANK * Q8_HEAD_IN_N16, rbuf_hi);
     static float win[NFFT], fre[NFFT], fim[NFFT], ring[NFFT];
     static float hhcol[64], hp1[FSD_BINS * 3];
     for (int i = 0; i < NFFT; i++) {

@@ -144,3 +144,48 @@ peak 9,053, clipping 0%, correlation 0.999999984, arena peak
 22,050 Hz PCM16 WAV. The user understood the complete phrase during the
 preliminary playback; the recorded raspy/fading quality limitation still
 applies.
+
+## Offline interaction candidate
+
+The current candidate adds a RAM-only WPA2 SoftAP (`ESP32-Neural-TTS`), an
+embedded dependency-free browser UI, eight fixed on-device phrase contracts,
+chunked PCM16 WAV streaming, post-run metrics, and one synthesis mutex shared
+by HTTP and serial. Wi-Fi NVS is disabled. The application image is 1,484,256
+bytes with 82% of the app partition free; static DIRAM use is
+318,657 / 341,760 bytes, leaving 23,103 bytes.
+
+All eight phrase contracts passed independently on the portable host with the
+exact 163,840-byte arena. Durations range from 1.173 to 2.136 seconds; the
+longest phrase is `This audio is newly synthesized.` at 184 frames and 47,104
+samples. The immutable upstream gate still passes at correlation 0.989148.
+
+A preliminary physical HTTP request returned status 200, `audio/wav`, chunked
+transfer encoding, and a valid 51,756-byte WAV for phrase 0. Its PCM SHA-256
+was the same accepted `e335c856...15a4d`. This is useful transport proof but
+not final acceptance: joining the AP disconnected the Mac from Codex. No more
+Mac Wi-Fi changes are permitted while the computer is unattended.
+
+## USB release verification after arena optimization
+
+The non-profile release currently flashed on the board was verified without
+changing the Mac network:
+
+| Phrase | Run | Duration | RTF | Arena peak | PCM SHA-256 |
+| --- | --- | ---: | ---: | ---: | --- |
+| `Please read item one.` | `runs/20260826T011927.308719Z/` | 1.172608 s | 0.450134 | 113,712 | `e335c856...15a4d` |
+| `This audio is newly synthesized.` | `runs/20260826T011928.529756Z/` | 2.136236 s | 0.411906 | 143,248 | `7a09fbcb...a5de0` |
+
+Both captures are mono 22,050 Hz PCM16, non-silent, unclipped, and satisfy the
+declared phrase hash, frame count, sample count, and CRC. Internal free heap
+was stable at approximately 49 KiB and PSRAM free heap remained 2,094,836
+bytes. The original serial command remains compatible; an optional phrase ID
+now permits USB-only capture of any catalog entry.
+
+The remaining six catalog entries were then captured from the same release
+boot (`5c62e4424ddabf52`) in runs `20260826T012104` through
+`20260826T012109`. All eight physical captures passed. Across the full set,
+RTF ranged from 0.411906 to 0.450134, arena peak ranged from 113,712 to 143,248
+bytes, internal free heap settled at 49,011 bytes, and PSRAM remained stable.
+
+Final phone airplane-mode playback of two different phrases and the required
+three cold boots remain pending until the user can perform the physical steps.

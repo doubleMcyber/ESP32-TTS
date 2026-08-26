@@ -4,6 +4,8 @@ set(SANOTTS_FIXTURE "${SANOTTS_ROOT}/test/fixtures/en_us_r7")
 idf_component_register(
     SRCS
         "main.c"
+        "phrases.c"
+        "web.c"
         "${SANOTTS_ROOT}/src/snt_tts.c"
         "${SANOTTS_ROOT}/ports/esp32s3/snt_port_esp32s3.c"
         "${SANOTTS_ROOT}/ports/esp32s3/sn_matvec_s8_esp32s3.S"
@@ -15,9 +17,15 @@ idf_component_register(
     EMBED_FILES
         "${SANOTTS_FIXTURE}/front_q8.bin"
         "${SANOTTS_FIXTURE}/model_q8.bin"
+    EMBED_TXTFILES
+        "index.html"
     PRIV_REQUIRES
+        esp_event
+        esp_http_server
+        esp_netif
         esp_psram
         esp_timer
+        esp_wifi
         espressif__esp-nn
 )
 

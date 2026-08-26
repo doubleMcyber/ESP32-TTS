@@ -1,0 +1,33 @@
+{
+  "begin": {
+    "arena_bytes": 163840,
+    "bits_per_sample": 16,
+    "boot_id": "5c62e4424ddabf52",
+    "channels": 1,
+    "duration_override": false,
+    "expected_samples": 30720,
+    "firmware_commit": "serial-neural-wav-v1-1-g9ef2b48-dirty",
+    "front_sha256": "921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8",
+    "input_ids_sha256": "6346438d2828c40c2e6b65ff4bf4f72266360004841e214d3d5084b7e1383f74",
+    "kernel_path": "simd-dualcore",
+    "model_sha256": "e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417",
+    "nonce": "1044a53135cffcda",
+    "phrase": "The voice is offline.",
+    "reset_reason": 11,
+    "sample_rate": 22050
+  },
+  "end": {
+    "arena_peak": 120464,
+    "audio_ms": 1393.197,
+    "elapsed_us": 590247,
+    "frames": 120,
+    "internal_free_after": 49011,
+    "internal_free_before": 49011,
+    "nonce": "1044a53135cffcda",
+    "pcm_crc32": 489470302,
+    "psram_free_after": 2094836,
+    "psram_free_before": 2094836,
+    "rtf": 0.423664,
+    "samples": 30720
+  }
+}

@@ -717,7 +717,13 @@ def write_partial_evidence(
         write_json(run_dir / "firmware.json", firmware)
 
 
-def capture(port: str, baud: int, timeout: float, correlate: bool) -> Path:
+def capture(
+    port: str,
+    baud: int,
+    timeout: float,
+    correlate: bool,
+    phrase_id: int | None = None,
+) -> Path:
     fixture = load_fixture()
     nonce = secrets.token_hex(8)
     parser = FrameParser()
@@ -726,7 +732,8 @@ def capture(port: str, baud: int, timeout: float, correlate: bool) -> Path:
     run_dir: Path | None = None
     try:
         run_dir = create_run_dir()
-        command = f"S {nonce}\n".encode("ascii")
+        suffix = "" if phrase_id is None else f" {phrase_id}"
+        command = f"S {nonce}{suffix}\n".encode("ascii")
         if connection.write(command) != len(command):
             raise CaptureError("serial command write was incomplete")
         connection.flush()

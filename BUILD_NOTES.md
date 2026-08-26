@@ -189,5 +189,11 @@ bytes, internal free heap settled at 49,011 bytes, and PSRAM remained stable.
 The two headline captures above were repeated after commit and report clean
 firmware source `serial-neural-wav-v1-2-g7bec2aa`.
 
+A single persistent USB connection then completed a 32-run soak: all eight
+phrases repeated for four cycles. Each phrase produced the same PCM SHA-256 on
+every cycle, all eight hashes were distinct, RTF ranged from 0.411938 to
+0.443580, and internal free heap was exactly 49,011 bytes before and after
+every synthesis. The soak created no repository artifacts.
+
 Final phone airplane-mode playback of two different phrases and the required
 three cold boots remain pending until the user can perform the physical steps.

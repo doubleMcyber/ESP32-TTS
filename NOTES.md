@@ -1124,3 +1124,42 @@ The independent stack review confirmed that the dominant frontend frames are
 fixed-size, but 4,352 bytes leaves little reserve. Both worker stacks now use
 one 64 KiB budget, costing another 32 KiB PSRAM in total. The projected serial
 reserve is 20,736 bytes; this needs confirmation in the final device pass.
+
+### Final firmware checkpoint: c2e244d
+
+A clean checkout built the 64 KiB-worker firmware (5,608,160-byte application,
+25% partition space free), and flashing verified its hash. The independent
+closer found no regressions in the serial-worker, RX-mode, or stack changes.
+The full host suite passed before these final scheduling/transport changes;
+request contracts and serial self-tests also passed for the final commits.
+
+All eight legacy captures on `c2e244d` passed their unchanged validators and
+historical PCM CRCs. Captures are `runs/20260905T030640.793411Z` through
+`runs/20260905T030646.760332Z`. PSRAM was 1,515,184 bytes before and after every
+request. Internal heap varied between requests; seven had equal before/after
+values and one increased by 428 bytes.
+
+Physical serial checks rejected interior CR, NUL, and 97-byte text. A full
+96-byte input (90 leading spaces plus `Hello.`) produced the historical CRC
+`2521995372`, 142 frames, and 22,720 samples at 16 kHz. Minimum remaining serial
+stack was 20,800 bytes. The following CRLF command produced correct IDs and
+BEGIN metadata, then timed out before any stage log or PCM. Polling USB VFS
+TX-drain failure is the leading explanation, not a proven root cause. Later
+JTAG inspection disturbed execution and cannot establish the prior USB state.
+No transport code was changed to conceal this failure.
+
+A clean reset restored full HQ framing. Two further Hello captures retained
+CRC `2521995372` and unchanged PSRAM, taking 19.543489 and 19.421524 seconds.
+Their strict whole-device heap-equality gate failed: internal free heap changed
+47,039 -> 42,019 and 42,215 -> 44,335 bytes respectively. The increase does not
+show a leak, and these totals include allocations outside synthesis. Neither
+capture is counted as an acceptance pass. Per the standing guard, validation
+stopped when exact equality proved unsuitable; the check was not weakened.
+
+Successful and failed captures, raw traces, build/host logs, temporary capture
+scripts, and an evidence SHA-256 inventory are preserved locally under
+`runs/audit-hardening-20260905/`. They are not release build dependencies.
+Acceptance remains open for a reviewed memory criterion, a complete CRLF
+capture, and phone HTTP playback/busy/disconnect/concurrency checks. The Mac's
+Wi-Fi was not changed. No remote is configured, so commits remain local on
+`improvements/hq-runtime-hardening`; the remote URL is still pending.

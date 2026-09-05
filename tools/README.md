@@ -25,6 +25,33 @@ continues. Test disconnect/retry and unchanged legacy playback. The HQ serial
 command is `H <16-hex-nonce> Hello.` followed by LF or CRLF; the legacy capture
 wrappers below validate the S protocol, not HQ.
 
+`python3 tools/capture_hq.py --port PORT` captures a warmup, three measured HQ
+repeats, the 96-byte boundary, CRLF input, and quoted/backslash text. It verifies
+model hashes, phoneme IDs, framing, WAV metadata, and historical PCM CRC. Global
+heap totals are recorded as observations; allocations by Wi-Fi and other tasks
+can change those totals while synthesis runs.
+
+To measure worker-owned allocations, enable ESP-IDF heap task tracking in a
+separate build/configuration after activating ESP-IDF:
+
+```sh
+idf.py -B build-heap -D SDKCONFIG="$PWD/build-heap/sdkconfig" \
+  -D "SDKCONFIG_DEFAULTS=$PWD/sdkconfig.defaults;$PWD/sdkconfig.heap-diagnostics" build
+idf.py -B build-heap -p PORT flash
+python3 tools/capture_hq.py --port PORT --heap-diagnostics
+```
+
+The diagnostic records live internal/PSRAM bytes and block counts owned by
+each request's worker, including phonemization and response completion. After
+one explicit warmup, measured requests must return to the same allocation
+baseline. Missing checkpoints and growing allocation counts fail acceptance.
+These snapshots exclude allocations owned by other tasks, such as HTTP server
+request objects. Without `--heap-diagnostics`, memory acceptance is reported as
+unmeasured.
+Tracking adds overhead, so rebuild and flash the normal build directory before
+using production latency or heap measurements. Capture parser negative checks
+run with `python3 tools/capture_hq.py --self-test`.
+
 Install the sole host dependency and capture the complete fixed-phrase demo:
 
 ```bash

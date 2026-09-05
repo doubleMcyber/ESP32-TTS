@@ -128,6 +128,8 @@ def main() -> int:
                 ["python3", "tools/capture_serial.py", "--self-test"])
             run("serial demo self-test",
                 ["python3", "tools/capture_demo.py", "--self-test"])
+            run("HQ capture negative checks",
+                ["python3", "tools/capture_hq.py", "--self-test"])
 
             kristin = temp / "kristin"
             compile_case("Kristin build", kristin,

@@ -1,0 +1,778 @@
+<!doctype html>
+<!--
+THESIS: The sentence is the material: real text and IDs visibly tighten into a sound weave instead of sitting beside a progress indicator.
+OWN-WORLD: Graphite and paper-gray loom bed, precise rules, one instrument green, square thread pins, and a single moving shuttle.
+STORY: Start the captured run, follow the board stages, then inspect and audition the returned PCM without leaving the scene.
+FIRST VIEWPORT: A compact masthead and instruction line frame one dominant canvas; the control rail is attached directly beneath it.
+FORM: Voice Loom, the selected testing direction; a full-surface Experience composition with the scene itself as the instrument.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>Voice Loom · ESP32 TTS prototype</title>
+  <link rel="stylesheet" href="/assets/common.css">
+  <style>
+    :root {
+      --ground: #101310;
+      --surface: #171a17;
+      --surface-raised: #202420;
+      --ink: #f2f4ef;
+      --muted: #b5bdb1;
+      --quiet: #7f897c;
+      --line: #3b4239;
+      --line-strong: #687164;
+      --accent: #a3ed73;
+      --accent-ink: #11200c;
+      --danger: #ff8a80;
+      --scene-bg: #131613;
+      --scene-ink: #edf1e9;
+      --scene-muted: #aeb7aa;
+      --scene-line: #3d453b;
+      --scene-strong: #778272;
+      --scene-accent: #a3ed73;
+      --scene-danger: #ff8a80;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--ground);
+      color: var(--ink);
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--ground); }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: var(--ground);
+      color: var(--ink);
+    }
+    button, input, select { font: inherit; }
+    button, select { color: inherit; }
+    button, a, input, select { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .masthead {
+      min-height: 58px;
+      padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    .identity { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+    .identity strong { font-size: 0.98rem; letter-spacing: -0.02em; white-space: nowrap; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      padding: 2px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .variant-nav { display: flex; align-items: center; gap: 4px; }
+    .variant-nav a {
+      min-height: 34px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .variant-nav a:hover { background: var(--surface-raised); color: var(--ink); }
+    .variant-nav a[aria-current="page"] { background: var(--ink); color: var(--ground); }
+
+    main {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 18px max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    }
+    .scene-heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 24px;
+      margin-bottom: 14px;
+    }
+    .scene-heading h1 {
+      margin: 0 0 5px;
+      max-width: 15ch;
+      color: var(--ink);
+      font-size: clamp(1.7rem, 3.2vw, 3.35rem);
+      line-height: 0.94;
+      letter-spacing: -0.04em;
+    }
+    .scene-heading p {
+      max-width: 67ch;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .run-state { display: grid; justify-items: end; gap: 7px; }
+    #status {
+      color: var(--accent);
+      font: 700 0.72rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .motion-switch { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.74rem; }
+    .motion-switch input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+
+    .instrument {
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .scene-wrap {
+      position: relative;
+      min-height: 350px;
+      height: clamp(350px, 56svh, 640px);
+      background: var(--scene-bg);
+    }
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    #scene[aria-disabled="true"] { cursor: progress; }
+    .scene-key {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      color: var(--scene-muted);
+      font: 650 0.66rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      pointer-events: none;
+    }
+    .scene-key::before { width: 22px; border-top: 2px solid var(--scene-accent); content: ""; }
+
+    .control-rail {
+      display: grid;
+      grid-template-columns: auto minmax(180px, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+      padding: 14px 16px;
+      border-top: 1px solid var(--line);
+    }
+    .transport { display: flex; gap: 7px; align-items: center; }
+    button, select {
+      min-height: 40px;
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      background: var(--surface-raised);
+      font-size: 0.78rem;
+      font-weight: 750;
+    }
+    button { padding: 0 13px; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: var(--ground); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    #run { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+    #run:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: var(--ground); }
+    .scrubber { display: grid; grid-template-columns: auto minmax(100px, 1fr) auto; align-items: center; gap: 10px; }
+    .time {
+      min-width: 4.5em;
+      color: var(--muted);
+      font: 650 0.7rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .time:last-child { text-align: right; }
+    #scrub { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    #scrub:disabled { cursor: not-allowed; }
+    .rate { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.72rem; }
+    #speed { min-height: 38px; padding: 0 28px 0 10px; }
+
+    .readout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto;
+      align-items: center;
+      gap: 20px;
+      min-height: 48px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.4;
+    }
+    #stage, #evidence { margin: 0; }
+    #stage { color: var(--ink); font-weight: 750; }
+    #evidence { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .instruction { margin: 0; text-align: right; }
+    #error {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      border: 1px solid var(--danger);
+      border-radius: 9px;
+      color: var(--danger);
+      font-size: 0.8rem;
+    }
+    #error[hidden] { display: none; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --ground: #eef0eb;
+        --surface: #f9faf7;
+        --surface-raised: #e3e7df;
+        --ink: #151915;
+        --muted: #4d574b;
+        --quiet: #687365;
+        --line: #c2c9be;
+        --line-strong: #858f81;
+        --accent: #236f38;
+        --accent-ink: #ffffff;
+        --danger: #a82d26;
+        --scene-bg: #f7f8f4;
+        --scene-ink: #171b16;
+        --scene-muted: #505b4d;
+        --scene-line: #c0c8bc;
+        --scene-strong: #747f70;
+        --scene-accent: #176b32;
+        --scene-danger: #a82d26;
+      }
+    }
+    @media (max-width: 760px) {
+      .masthead { min-height: 52px; padding-top: 9px; padding-bottom: 9px; }
+      .identity .tag { display: none; }
+      .variant-nav a { min-height: 32px; padding: 7px 9px; }
+      main { padding-top: 13px; }
+      .scene-heading { grid-template-columns: 1fr; gap: 9px; margin-bottom: 11px; }
+      .scene-heading h1 { font-size: clamp(1.75rem, 9vw, 2.65rem); }
+      .scene-heading p { max-width: 58ch; font-size: 0.78rem; }
+      .run-state { position: absolute; top: 67px; right: max(20px, env(safe-area-inset-right)); }
+      .motion-switch { display: none; }
+      .scene-wrap { min-height: 330px; height: min(47svh, 430px); }
+      .scene-key { top: 10px; right: 12px; font-size: 0.58rem; }
+      .control-rail { grid-template-columns: 1fr auto; gap: 11px; padding: 12px; }
+      .transport { grid-column: 1 / -1; display: grid; grid-template-columns: 1.35fr repeat(3, 1fr); }
+      button { min-width: 0; padding: 0 8px; }
+      .scrubber { gap: 7px; }
+      .time { min-width: 3.9em; font-size: 0.64rem; }
+      .rate > span { display: none; }
+      .readout { grid-template-columns: 1fr; gap: 3px; min-height: 0; padding: 9px 12px 11px; }
+      .instruction { display: none; }
+    }
+    @media (max-width: 390px) {
+      .variant-nav a { font-size: 0.7rem; }
+      .scene-wrap { height: 320px; min-height: 320px; }
+      button { font-size: 0.7rem; }
+      #audition { display: none; }
+      .transport { grid-template-columns: 1.35fr repeat(2, 1fr); }
+    }
+    @media (prefers-contrast: more) {
+      :root { --line: var(--line-strong); }
+      button, select, .instrument { border-width: 2px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body data-variant="loom">
+  <header class="masthead">
+    <div class="identity">
+      <strong>ESP32 · local neural voice</strong>
+      <span class="tag">Experience prototype · recorded run</span>
+    </div>
+    <nav class="variant-nav" aria-label="Prototype variants">
+      <a href="/loom/" aria-current="page">Voice loom</a>
+      <a href="/sculpture/">Sound sculpture</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="scene-heading">
+      <div>
+        <h1>Watch a sentence become sound.</h1>
+        <p>Replay the ESP32-S3’s captured “Hello.” run. Real Kokoro IDs anchor an illustrative weave; the shuttle exposes the actual returned PCM.</p>
+      </div>
+      <div class="run-state">
+        <span id="status" role="status" aria-live="polite">Ready to replay</span>
+        <label class="motion-switch"><input id="motion" type="checkbox" checked> Allow motion</label>
+      </div>
+    </div>
+
+    <section class="instrument" aria-label="Voice Loom playback instrument">
+      <div class="scene-wrap">
+        <canvas id="scene" tabindex="0" role="img" aria-describedby="phase-description" aria-label="Interactive Voice Loom showing text and token threads becoming a recorded PCM waveform"></canvas>
+        <p class="scene-key">captured PCM16 · board output</p>
+      </div>
+
+      <div class="control-rail" aria-label="Playback controls">
+        <div class="transport">
+          <button id="run" type="button">Weave replay</button>
+          <button id="play" type="button" disabled>Play</button>
+          <button id="restart" type="button" disabled>Restart</button>
+          <button id="audition" type="button" disabled>Audition mark</button>
+        </div>
+        <div class="scrubber">
+          <output id="elapsed" class="time">0:00.000</output>
+          <label class="sr-only" for="scrub">Playback position</label>
+          <input id="scrub" type="range" min="0" max="0" step="0.001" value="0" disabled>
+          <output id="duration" class="time">0:00.000</output>
+        </div>
+        <label class="rate"><span>Speed</span>
+          <select id="speed" aria-label="Playback speed">
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="readout">
+        <p id="stage">Phrase held at the loom</p>
+        <p id="evidence">Fixture metadata loads with the captured run.</p>
+        <p class="instruction">Tap to mark · double-tap to audition · pinch to inspect</p>
+      </div>
+    </section>
+
+    <p id="phase-description" class="sr-only">The waiting weave is illustrative and does not show predicted phoneme durations. Once ready, the lower trace is the actual captured board recording. Use Left and Right Arrow to move the mark, Enter to audition it, or use the playback controls.</p>
+    <p id="error" role="alert" hidden></p>
+    <output id="position" class="sr-only" aria-live="off">0</output>
+  </main>
+
+  <script src="/assets/player.js"></script>
+  <script>
+    window.createPrototypeView = function createPrototypeView(canvas, controls) {
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const activePointers = new Map();
+      const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n));
+      const mix = (a, b, t) => a + (b - a) * t;
+      const ease = t => 1 - Math.pow(1 - clamp(t), 4);
+      const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
+      let latestState = null;
+      let layout = null;
+      let selected = null;
+      let hover = null;
+      let zoom = 1;
+      let gesture = null;
+      let lastTap = { time: 0, x: 0 };
+      let previousPhase = 'idle';
+      let readyStarted = 0;
+      let cursorBeforeReady = 0;
+
+      function color(name, fallback) {
+        const value = getComputedStyle(canvas).getPropertyValue(name).trim();
+        return value || fallback;
+      }
+
+      function fitCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, rect.width || canvas.clientWidth || 320);
+        const height = Math.max(1, rect.height || canvas.clientHeight || 360);
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const pixelWidth = Math.round(width * ratio);
+        const pixelHeight = Math.round(height * ratio);
+        if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+          canvas.width = pixelWidth;
+          canvas.height = pixelHeight;
+        }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return { width, height };
+      }
+
+      function label(text, x, y, align, fill, size = 10, weight = 650) {
+        ctx.fillStyle = fill;
+        ctx.font = `${weight} ${size}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y);
+      }
+
+      function rule(x1, y1, x2, y2, stroke, dash = []) {
+        ctx.beginPath();
+        ctx.setLineDash(dash);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      function stageAmount(state, stage) {
+        const order = { text: 0, acoustic: 1, vocoder: 2, ready: 3 };
+        if (state.phase === 'idle') return stage === 'text' ? 0.06 : 0;
+        if (state.phase === 'ready') return 1;
+        const current = order[state.stage] ?? 0;
+        const target = order[stage];
+        if (current > target) return 1;
+        if (current < target) return 0;
+        return clamp(state.stageProgress);
+      }
+
+      function drawPhrase(state, palette, g) {
+        const phrase = state.fixture?.phrase || 'Hello.';
+        const ids = state.fixture?.ids || [];
+        const textAmount = stageAmount(state, 'text');
+        const narrow = g.width < 520;
+        const wordSize = narrow ? 30 : Math.min(54, g.width * 0.045);
+        const wordY = g.top + (narrow ? 36 : 44);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = `760 ${wordSize}px ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.fillStyle = palette.ink;
+        ctx.fillText(`“${phrase}”`, g.left, wordY);
+        label('SOURCE PHRASE', g.left, g.top + 6, 'left', palette.muted, 9);
+
+        const idY = wordY + (narrow ? 48 : 61);
+        const gap = narrow ? 4 : 6;
+        const tileW = clamp((g.right - g.left - gap * Math.max(ids.length - 1, 0)) / Math.max(ids.length, 8), 24, 42);
+        ids.forEach((id, index) => {
+          const delay = index / Math.max(1, ids.length) * 0.35;
+          const reveal = clamp((textAmount - delay) / 0.65);
+          const x = g.left + index * (tileW + gap);
+          ctx.fillStyle = reveal > 0 ? palette.surface : palette.bg;
+          ctx.strokeStyle = reveal > 0 ? palette.strong : palette.line;
+          ctx.lineWidth = 1;
+          ctx.fillRect(x, idY - 14, tileW, 28);
+          ctx.strokeRect(x + 0.5, idY - 13.5, tileW - 1, 27);
+          label(String(id), x + tileW / 2, idY, 'center', reveal > 0 ? palette.ink : palette.muted, narrow ? 9 : 10, 700);
+        });
+        if (ids.length) label('REAL KOKORO IDS', g.right, idY, 'right', palette.muted, 9);
+        else label('ID ARRAY LOADS WITH FIXTURE', g.right, idY, 'right', palette.muted, 9);
+        return { idY, tileW, gap, ids };
+      }
+
+      function drawThreads(state, palette, g, phraseData) {
+        const ids = phraseData.ids;
+        const count = Math.max(ids.length, 8);
+        const acoustic = stageAmount(state, 'acoustic');
+        const vocoder = stageAmount(state, 'vocoder');
+        const spreadTop = phraseData.idY + 48;
+        const spreadBottom = g.waveTop - 28;
+        const available = Math.max(60, spreadBottom - spreadTop);
+        const revealX = mix(g.threadLeft, g.right, clamp(state.phase === 'idle' ? 0.04 : state.progress));
+
+        label('ILLUSTRATIVE THREAD SPACING', g.left, spreadTop - 23, 'left', palette.muted, 9);
+        for (let index = 0; index < count; index++) {
+          const y = spreadTop + available * (index + 0.5) / count;
+          const nodeX = g.left + index * (phraseData.tileW + phraseData.gap) + phraseData.tileW / 2;
+          const startX = Math.min(g.threadLeft, nodeX);
+          if (ids[index] != null) {
+            ctx.beginPath();
+            ctx.moveTo(nodeX, phraseData.idY + 15);
+            ctx.bezierCurveTo(nodeX, phraseData.idY + 34, startX, y - 22, startX, y);
+            ctx.strokeStyle = index % 3 === 0 ? palette.accent : palette.strong;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+          rule(startX, y, g.right, y, palette.line, [2, 7]);
+          ctx.beginPath();
+          const segments = Math.max(32, Math.floor((g.right - startX) / 10));
+          for (let step = 0; step <= segments; step++) {
+            const t = step / segments;
+            const x = mix(startX, g.right, t);
+            const entering = state.phase === 'idle' ? 0.05 : state.phase === 'ready' ? 1 : ease(clamp((revealX - x + 46) / 70));
+            const envelope = Math.sin(Math.PI * t);
+            const braid = Math.sin(t * Math.PI * (3.2 + index * 0.18) + index * 1.7);
+            const crossing = Math.sin(t * Math.PI * 7 - index * 0.82);
+            const amplitude = (5 + available / count * 0.35) * acoustic * envelope;
+            const yy = y + (braid * 0.72 + crossing * 0.28 * vocoder) * amplitude * entering;
+            if (step === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+          }
+          ctx.strokeStyle = index % 3 === 0 ? palette.accent : palette.strong;
+          ctx.globalAlpha = xAlpha(state, index, count);
+          ctx.lineWidth = index % 3 === 0 ? 1.8 : 1.1;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        function xAlpha(current, index, total) {
+          if (current.phase === 'idle') return index % 3 === 0 ? 0.55 : 0.35;
+          return 0.58 + 0.36 * (1 - index / total);
+        }
+      }
+
+      function samplePeak(signal, normal) {
+        if (!signal?.peaks?.length) return 0;
+        const index = Math.min(signal.peaks.length - 1, Math.floor(clamp(normal) * signal.peaks.length));
+        return clamp(Math.abs(signal.peaks[index]), 0, 1);
+      }
+
+      function drawWaveform(state, palette, g, reveal) {
+        const mid = (g.waveTop + g.waveBottom) / 2;
+        ctx.fillStyle = palette.surface;
+        ctx.fillRect(g.left, g.waveTop, g.right - g.left, g.waveBottom - g.waveTop);
+        rule(g.left, mid, g.right, mid, palette.line);
+        label('PCM CAPTURE', g.left + 9, g.waveTop + 13, 'left', palette.muted, 9);
+        const signal = state.signal;
+        if (!signal?.peaks?.length) {
+          label('CAPTURE LOADS WITH FIXTURE', g.right - 9, mid, 'right', palette.muted, 9);
+          return;
+        }
+        const width = Math.max(2, Math.floor(g.right - g.left));
+        const amplitude = (g.waveBottom - g.waveTop) * 0.37;
+        ctx.beginPath();
+        for (let px = 0; px <= width; px += 2) {
+          const normal = px / width;
+          if (normal > reveal) break;
+          const peak = samplePeak(signal, normal);
+          const x = g.left + px;
+          ctx.moveTo(x, mid - Math.max(1, peak * amplitude));
+          ctx.lineTo(x, mid + Math.max(1, peak * amplitude));
+        }
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        if (reveal < 1) {
+          ctx.fillStyle = palette.bg;
+          ctx.globalAlpha = 0.74;
+          ctx.fillRect(mix(g.left, g.right, reveal), g.waveTop, (g.right - g.left) * (1 - reveal), g.waveBottom - g.waveTop);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      function drawLens(state, palette, g, normal) {
+        if (!state.signal || normal == null || zoom <= 1.03) return;
+        const lensWidth = Math.min(g.right - g.left, g.width < 560 ? 190 : 260);
+        const lensHeight = Math.min(82, (g.waveBottom - g.waveTop) * 0.94);
+        const x = clamp(mix(g.left, g.right, normal) - lensWidth / 2, g.left, g.right - lensWidth);
+        const y = g.waveTop - lensHeight - 12;
+        ctx.save();
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(x, y, lensWidth, lensHeight);
+        ctx.strokeStyle = palette.accent;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, lensWidth - 2, lensHeight - 2);
+        ctx.beginPath();
+        ctx.rect(x + 3, y + 3, lensWidth - 6, lensHeight - 6);
+        ctx.clip();
+        const center = normal;
+        const span = 1 / zoom;
+        const mid = y + lensHeight / 2 + 5;
+        const amp = lensHeight * 0.31;
+        ctx.beginPath();
+        for (let px = 0; px <= lensWidth; px += 2) {
+          const local = px / lensWidth;
+          const source = center + (local - 0.5) * span;
+          const peak = samplePeak(state.signal, source);
+          ctx.moveTo(x + px, mid - peak * amp);
+          ctx.lineTo(x + px, mid + peak * amp);
+        }
+        ctx.strokeStyle = palette.ink;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        rule(x + lensWidth / 2, y + 4, x + lensWidth / 2, y + lensHeight - 4, palette.accent);
+        label(`${zoom.toFixed(1)}× PCM INSPECT`, x + 8, y + 12, 'left', palette.accent, 8, 750);
+        ctx.restore();
+      }
+
+      function cursorNormal(state, readyMix) {
+        if (state.phase === 'working') return clamp(state.progress);
+        if (state.phase === 'ready') {
+          const target = state.duration > 0 ? clamp(state.position / state.duration) : 0;
+          return mix(cursorBeforeReady, target, readyMix);
+        }
+        return 0;
+      }
+
+      function draw(state) {
+        latestState = state;
+        const { width, height } = fitCanvas();
+        const palette = {
+          bg: color('--scene-bg', '#131613'),
+          surface: color('--surface-raised', '#202420'),
+          ink: color('--scene-ink', '#edf1e9'),
+          muted: color('--scene-muted', '#aeb7aa'),
+          line: color('--scene-line', '#3d453b'),
+          strong: color('--scene-strong', '#778272'),
+          accent: color('--scene-accent', '#a3ed73'),
+          danger: color('--scene-danger', '#ff8a80')
+        };
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(0, 0, width, height);
+        const pad = width < 520 ? 17 : 30;
+        const waveHeight = clamp(height * 0.19, 66, 112);
+        const g = {
+          width, height, left: pad, right: width - pad, top: 17,
+          waveTop: height - waveHeight - 27, waveBottom: height - 24,
+          threadLeft: width < 520 ? pad + 22 : pad + Math.min(110, width * 0.1)
+        };
+        layout = g;
+
+        if (state.phase === 'working' && previousPhase !== 'working') {
+          selected = null;
+          hover = null;
+          zoom = 1;
+        }
+        if (previousPhase === 'working' && state.phase === 'ready') {
+          readyStarted = now();
+        }
+        const transitionDuration = state.reducedMotion ? 1 : 820;
+        const readyMix = state.phase === 'ready' ? ease((now() - readyStarted) / transitionDuration) : 0;
+        const cursor = cursorNormal(state, readyMix);
+        if (state.phase === 'working') cursorBeforeReady = cursor;
+
+        const phraseData = drawPhrase(state, palette, g);
+        drawThreads(state, palette, g, phraseData);
+        const captureReveal = state.phase === 'ready' ? 1 : state.stage === 'vocoder' ? clamp(state.stageProgress) : 0;
+        drawWaveform(state, palette, g, captureReveal);
+
+        const cursorX = mix(g.left, g.right, cursor);
+        rule(cursorX, phraseData.idY + 20, cursorX, g.waveBottom, palette.accent);
+        ctx.fillStyle = palette.accent;
+        ctx.fillRect(cursorX - 4, phraseData.idY + 17, 8, 8);
+        const cursorName = state.phase === 'ready' ? (state.playing ? 'PLAYHEAD' : 'AUDITION MARK') : 'REVEAL SHUTTLE';
+        label(cursorName, clamp(cursorX + 8, g.left, g.right - 88), g.waveBottom + 14, 'left', palette.accent, 8, 750);
+
+        const inspectNormal = hover ?? selected;
+        if (state.phase === 'ready' && inspectNormal != null) {
+          const markX = mix(g.left, g.right, inspectNormal);
+          rule(markX, g.waveTop, markX, g.waveBottom, palette.accent, [3, 3]);
+          drawLens(state, palette, g, inspectNormal);
+        }
+
+        if (state.phase === 'error') {
+          ctx.fillStyle = palette.bg;
+          ctx.globalAlpha = 0.86;
+          ctx.fillRect(g.left, phraseData.idY + 20, g.right - g.left, g.waveBottom - phraseData.idY - 20);
+          ctx.globalAlpha = 1;
+          label('RUN INTERRUPTED · USE RESTART', g.left + 12, (phraseData.idY + g.waveBottom) / 2, 'left', palette.danger, 11, 750);
+        } else if (state.phase === 'idle') {
+          label('PRESS WEAVE REPLAY', g.right, g.waveBottom + 14, 'right', palette.muted, 8, 700);
+        }
+
+        canvas.setAttribute('aria-disabled', state.phase === 'working' ? 'true' : 'false');
+        previousPhase = state.phase;
+        return state.phase === 'ready' && readyMix < 1;
+      }
+
+      function normalAt(clientX) {
+        if (!layout) return 0;
+        const rect = canvas.getBoundingClientRect();
+        return clamp((clientX - rect.left - layout.left) / Math.max(1, layout.right - layout.left));
+      }
+
+      function canInspect() {
+        return latestState?.phase === 'ready' && latestState.signal && latestState.duration > 0;
+      }
+
+      function onPointerDown(event) {
+        activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, type: event.pointerType });
+        if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId);
+        if (activePointers.size === 2) {
+          const points = [...activePointers.values()];
+          gesture = { distance: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y), zoom, pinching: true };
+        }
+      }
+
+      function onPointerMove(event) {
+        const point = activePointers.get(event.pointerId);
+        if (point) { point.x = event.clientX; point.y = event.clientY; }
+        hover = normalAt(event.clientX);
+        if (activePointers.size === 2 && gesture) {
+          const points = [...activePointers.values()];
+          const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+          zoom = clamp(gesture.zoom * distance / Math.max(1, gesture.distance), 1, 8);
+          selected = normalAt((points[0].x + points[1].x) / 2);
+        }
+        controls.invalidate();
+      }
+
+      function onPointerUp(event) {
+        const point = activePointers.get(event.pointerId);
+        const wasPinching = gesture?.pinching;
+        activePointers.delete(event.pointerId);
+        if (activePointers.size < 2) gesture = null;
+        if (!canInspect() || wasPinching || !point) return;
+        const moved = Math.hypot(event.clientX - point.startX, event.clientY - point.startY);
+        if (moved > 12) return;
+        selected = normalAt(event.clientX);
+        controls.seek(selected * latestState.duration, false);
+        if (point.type === 'touch') {
+          const tapTime = now();
+          if (tapTime - lastTap.time < 320 && Math.abs(event.clientX - lastTap.x) < 24) {
+            controls.audition(selected * latestState.duration);
+            lastTap.time = 0;
+          } else lastTap = { time: tapTime, x: event.clientX };
+        }
+        controls.invalidate();
+      }
+
+      function onDoubleClick(event) {
+        if (!canInspect()) return;
+        selected = normalAt(event.clientX);
+        controls.audition(selected * latestState.duration);
+        controls.invalidate();
+      }
+
+      function onWheel(event) {
+        if (!canInspect()) return;
+        event.preventDefault();
+        selected = normalAt(event.clientX);
+        zoom = clamp(zoom * Math.exp(-event.deltaY * 0.002), 1, 8);
+        controls.invalidate();
+      }
+
+      function onKeyDown(event) {
+        if (!canInspect()) return;
+        const step = (event.shiftKey ? 0.2 : 0.05) / latestState.duration;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          const direction = event.key === 'ArrowLeft' ? -1 : 1;
+          selected = clamp((selected ?? latestState.position / latestState.duration) + direction * step);
+          controls.seek(selected * latestState.duration, false);
+          controls.invalidate();
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selected ??= clamp(latestState.position / latestState.duration);
+          controls.audition(selected * latestState.duration);
+        }
+      }
+
+      function onLeave() { hover = null; controls.invalidate(); }
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+      canvas.addEventListener('pointerleave', onLeave);
+      canvas.addEventListener('dblclick', onDoubleClick);
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+      canvas.addEventListener('keydown', onKeyDown);
+
+      return {
+        draw,
+        destroy() {
+          canvas.removeEventListener('pointerdown', onPointerDown);
+          canvas.removeEventListener('pointermove', onPointerMove);
+          canvas.removeEventListener('pointerup', onPointerUp);
+          canvas.removeEventListener('pointercancel', onPointerUp);
+          canvas.removeEventListener('pointerleave', onLeave);
+          canvas.removeEventListener('dblclick', onDoubleClick);
+          canvas.removeEventListener('wheel', onWheel);
+          canvas.removeEventListener('keydown', onKeyDown);
+        }
+      };
+    };
+  </script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

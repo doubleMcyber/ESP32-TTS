@@ -1173,3 +1173,47 @@ recorded warmup, with global heap totals retained as observations. Sampling
 uses stack storage. Complete serial frames now hold the stdout lock so HTTP
 diagnostic text cannot interrupt their header/payload. Host request contracts
 pass; diagnostic-build and device results are pending.
+
+Diagnostic firmware `95ecc9f` and its normal configuration both built from a
+clean checkout with 25% application partition space free. The full host suite
+passed, including the new capture negative checks. Independent review caught
+stale and fragmented stack-telemetry handling in the capture tool; both defects
+were corrected and reproduced as rejected/accepted cases before device use.
+
+After a clean reset, `tools/capture_hq.py --heap-diagnostics` passed its warmup,
+three measured Hello repeats, 96-byte input, CRLF input, and quote/backslash
+frame-limit rejection. All measured audio retained CRC `2521995372`. Every
+measured request, including the error path, returned to 620 internal bytes in
+three blocks and 48 PSRAM bytes in three blocks owned by `snt-serial`. Warmup
+growth of 532 internal bytes/two blocks and 32 PSRAM bytes/two blocks is recorded
+explicitly. Minimum measured stack reserve was 20,616 bytes. During max96,
+global heap totals moved while these worker-owned totals stayed fixed.
+
+Evidence is in `runs/audit-hardening-20260905/heap-diagnostics-95ecc9f/`, with
+raw frames, WAVs, metadata, logs, and a SHA-256 inventory. This establishes
+stable retained allocations for the serial worker across the tested requests;
+it does not measure allocations owned by the HTTP server or transient peaks.
+Normal firmware restoration and final serial checks are in progress.
+
+Normal firmware `95ecc9f` was restored with all flash hashes verified. Its
+5,608,224-byte application binary has SHA-256
+`e1f67966e948e35e208c52d3666007609ab928aeaf22e3708eb6836db66aff46`.
+All eight unchanged legacy validators passed again. The complete HQ suite
+also passed: warmup, three measured repeats, max96, CRLF, and the expected
+quote/backslash frame-limit error. The measured Hello times were 19.388610,
+19.369989, and 19.422857 seconds; CRC remained `2521995372`. Minimum stack
+headroom across these normal captures was 20,576 bytes. Diagnostic lines were
+absent, confirming the board was returned to its normal configuration.
+
+The final host suite passed in clean checkout `caf858f`, including all new
+negative capture tests. Its unchanged LUT numerical failure remains explicitly
+reported. Normal device evidence and copied host/flash logs are under
+`runs/audit-hardening-20260905/normal-95ecc9f-acceptance/`, with a SHA-256 index.
+The original unrelated design/tutorial/pre-commit edits remain byte-identical
+to the starting snapshot.
+
+The remaining acceptance requires an HTTP client on the device AP: real browser
+playback, prompt 409 while busy, disconnect/retry, and simultaneous HTTP/serial
+operation. A fresh GET to `/api/catalog` from the Mac still timed out after four
+seconds; no network settings were changed. The phone check is pending user
+access. The board is idle with normal firmware, and the Git remote is unset.

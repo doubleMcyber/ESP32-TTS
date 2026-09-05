@@ -820,7 +820,7 @@ void app_main(void)
 #endif
     /* eSpeak's nested frames exceed app_main's 10 KiB stack. Keep the serial
      * frontend/inference path on the same stack budget as the HTTP worker. */
-    if (xTaskCreatePinnedToCoreWithCaps(serial_worker, "snt-serial", 48U * 1024U,
+    if (xTaskCreatePinnedToCoreWithCaps(serial_worker, "snt-serial", SNT_WORKER_STACK_BYTES,
             NULL, tskIDLE_PRIORITY + 1, NULL, 0, MALLOC_CAP_SPIRAM) != pdPASS)
         printf("SNT FATAL failed to create serial worker\n");
 }

@@ -1119,3 +1119,8 @@ parser. The captured BEGIN showed truncated `Hello.` instead of rejecting
 `Hello.\rjunk`. The USB VFS now uses LF receive mode so raw CR bytes reach
 validation. The parser still accepts terminal CRLF. The failed test and raw
 BEGIN are retained under `/tmp/esp32-clean-release.FsuMYE/serial-edges`.
+
+The independent stack review confirmed that the dominant frontend frames are
+fixed-size, but 4,352 bytes leaves little reserve. Both worker stacks now use
+one 64 KiB budget, costing another 32 KiB PSRAM in total. The projected serial
+reserve is 20,736 bytes; this needs confirmation in the final device pass.

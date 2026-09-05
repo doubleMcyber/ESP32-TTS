@@ -681,7 +681,7 @@ static esp_err_t start_worker(void)
     xSemaphoreGive(s_job_available);
 
     const BaseType_t created = xTaskCreatePinnedToCoreWithCaps(
-        web_worker, "snt-web", 48U * 1024U, NULL, tskIDLE_PRIORITY + 5,
+        web_worker, "snt-web", SNT_WORKER_STACK_BYTES, NULL, tskIDLE_PRIORITY + 5,
         &s_worker_task, 0, MALLOC_CAP_SPIRAM);
     if (created != pdPASS) {
         release_worker_resources();

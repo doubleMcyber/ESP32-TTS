@@ -14,7 +14,7 @@ and 184 generated frames (1.84 seconds). `Hello.` is the qualified HQ preset;
 longer text can exceed the frame limit even within the byte limit. The eight
 legacy presets use their original IDs and durations. HQ remains slower than
 real time. The current clock/cache experiment reduced Hello synthesis from
-19.33 to 12.37 seconds with byte-identical audio. See the
+19.33 to 12.35 seconds with byte-identical audio. See the
 [experiment record](docs/improvement-experiments.md) for measurements and limits.
 
 ## Exact target

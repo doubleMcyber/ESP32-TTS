@@ -1,7 +1,7 @@
 # Improvement experiments, 5–6 September 2026
 
 The measured winner combines 80 MHz Quad flash/PSRAM with a mixed SRAM cache.
-Hello fell from 19.325 to 12.374 seconds (36.0% less time, 1.56× throughput).
+Hello fell from 19.325 to 12.354 seconds (36.1% less time, 1.56× throughput).
 Every measured request retained its baseline PCM bytes. This is a speed result;
 no fidelity improvement has been established.
 
@@ -24,9 +24,11 @@ Times are device end-to-end synthesis seconds, including initial cache loading.
 | 80 / 80, q8 tiling, no float cache | 16.360 | 17.564 | 16.722 | 12.641 |
 | 80 / 80, resident q8 + 20,560 float bytes | 12.374 | 13.348 | 12.892 | 9.526 |
 | 80 / 80, resident q8 + 14,416 float bytes | 12.463 | 13.454 | 12.991 | 9.583 |
+| 80 / 80, selected cache, normal build | 12.354 | 13.315 | 12.862 | 9.491 |
 
-All cache experiments from “profiling only” onward enabled profiling. Its output
-adds a small cost, so the final normal build is measured separately. The starting
+All cache experiments except the final normal build enabled profiling. Its output
+adds a small cost. The normal row uses the full acceptance suite’s Hello median
+and one post-legacy-switch capture of each other phrase. The starting
 40/40 image was the previous `ecc5e69` runtime; experimental builds used source
 base `95daa9a`. Those commits differ only in recorded notes. Binary hashes and
 configurations identify variants more precisely than their shared dirty tag.
@@ -119,4 +121,20 @@ returned to 620 internal bytes in three blocks and 48 PSRAM bytes in three block
 owned by the serial worker. Warmup growth was 532 internal bytes/two blocks and
 32 PSRAM bytes/two blocks. Minimum stack reserve was 20,616 bytes. This measures
 retained serial-worker allocations, excluding HTTP-owned allocations and
-transient peaks. Evidence: `heap-acceptance/`. Normal restoration is next.
+transient peaks. Evidence: `heap-acceptance/`.
+
+Normal firmware `cc39597` was restored with written-data verification. The
+5,638,704-byte application has SHA-256
+`2d8ad488bf3c18408447d32f851539c9e8d7ca25b91ff2095791fc698b2bfb76`.
+Profiling and heap task tracking are disabled. The full HQ suite passed again,
+with five measured Hello CRCs equal to the historical value. Median Hello was
+12.354423 seconds and minimum stack reserve was 20,592 bytes. All eight legacy
+validators passed. Subsequent Hello/Marlon/Rural/Why captures matched the
+starting PCM byte for byte, checking the shared arena after legacy use.
+Evidence: `normal-acceptance/`, `normal-legacy/`, and `normal-post-legacy/`.
+
+The original checkout’s generated sdkconfig was backed up, then only its flash
+and PSRAM clock selections were changed to 80 MHz. User-authored design,
+tutorial, and pre-commit files remained byte-identical to the initial snapshot.
+A fresh Mac GET to `/api/catalog` timed out after four seconds; no Wi-Fi,
+routing, or VPN setting was changed. The board is idle on the normal winner.

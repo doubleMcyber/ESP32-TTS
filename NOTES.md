@@ -1332,3 +1332,19 @@ passed; human preference is unknown. The acoustic/vocoder factorial is blocked
 on the four named original checkpoints listed in the experiment record.
 Additional-board testing awaits an octal-PSRAM S3 or P4. No substitute artifacts,
 new training, model changes, or Mac network changes were used.
+
+Normal firmware `cc39597` is now restored with profiling and heap tracking off.
+Its 5,638,704-byte app SHA-256 is
+`2d8ad488bf3c18408447d32f851539c9e8d7ca25b91ff2095791fc698b2bfb76`.
+The full HQ suite and all eight legacy validators passed. Normal Hello median
+is 12.354423 seconds, 36.1% below the starting 19.325 seconds. Minimum normal HQ
+stack reserve was 20,592 bytes. A subsequent four-phrase HQ sweep retained every
+baseline PCM byte after legacy use. The generated checkout sdkconfig was backed
+up and its two memory clocks changed to 80 MHz; all other settings were preserved.
+
+Final evidence is local under `runs/improvement-experiments-20260905/`, including
+binary/configuration receipts, all successful and failed captures, blind audio,
+review logs, and a SHA-256 inventory. The Mac HTTP catalog probe still timed out
+after four seconds. Phone HTTP busy/disconnect and HTTP/serial concurrency are
+unverified. The board is idle on the normal winner. Original user files remain
+unchanged; the new feature branch is `improvements/hq-speed-experiments`.

@@ -1253,3 +1253,44 @@ Mac request to `http://192.168.4.1/api/catalog` timed out after four seconds.
 Flashing and physical phone HTTP acceptance remain next steps. The preview and
 build logs are local scratch under `/tmp/esp32-ui-workflow/`; the Git remote is
 still unset.
+
+## 2026-09-05: resumed UI deployment
+
+The UI application from `ecc5e69` is now flashed to the connected ESP32-S3 at
+`/dev/cu.usbmodem2101`. Only the application partition at `0x10000` was written;
+esptool verified the written data hash and reset the board. The rebuilt image
+is 5,637,408 bytes with SHA-256
+`11bcfad3e9b2b01ba0a7af44fdfab7cfb6c7840cccaf4a794890ce7525e5459a`,
+leaving 25% of the app partition free. The shell initially selected Python
+3.12; prepending the pinned `idf6.0_py3.11_env/bin` restored the existing build
+environment. ESP-IDF also required execution outside the sandbox for its
+`psutil` process inspection.
+
+An independent check confirmed the 55,000-byte HTML matches its generated embed
+and occurs exactly once in the final ELF and app binary. Spectral probes and
+heap task tracking remain disabled. The unchanged host UI contract test passed.
+
+One physical HQ `Hello.` capture passed the existing strict capture validator:
+142 frames, 22,720 samples at 16 kHz, CRC32 `2521995372`, and 19.361708 seconds
+of device synthesis time. It reported firmware
+`offline-neural-tts-demo-v1-9-gecc5e69-dirty` and 20,736 bytes minimum serial
+stack headroom. The dirty suffix reflects the existing user-owned `DESIGN.md`
+change; runtime source files match the commit. Capture evidence and copied
+build/flash logs are under `runs/http-ui-explorer-ecc5e69-20260905/` locally.
+
+A Mac GET to `/api/catalog`, retried outside the sandbox, still timed out after
+four seconds with zero bytes received. Network settings were not changed.
+Live phone HTTP playback, busy/disconnect recovery, and HTTP/serial concurrency
+remain unverified. A phone check was requested.
+The board is idle with the new UI; user-owned files and the UI test are unchanged.
+
+The user then requested a remote branch and preservation of individual commit
+dates. All 22 existing commits use the expected doubleMcyber noreply identity;
+13 have local author dates on August 26 and nine on September 5. With the user's
+private-visibility choice, `https://github.com/doubleMcyber/ESP32-TTS` was created
+and `improvements/http-ui-explorer` pushed as its initial default branch. Origin
+and upstream tracking are configured. GitHub readback verified private visibility,
+the default branch, and attribution of all 22 published commits to doubleMcyber.
+Their commit hashes and original timestamps are preserved. The default branch
+makes these commits eligible for the contribution graph; displaying private
+contribution counts publicly depends on the account's profile setting.

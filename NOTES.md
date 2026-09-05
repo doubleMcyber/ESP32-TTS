@@ -1294,3 +1294,14 @@ the default branch, and attribution of all 22 published commits to doubleMcyber.
 Their commit hashes and original timestamps are preserved. The default branch
 makes these commits eligible for the contribution graph; displaying private
 contribution counts publicly depends on the account's profile setting.
+
+## 2026-09-05: phone feedback and next visual direction
+
+The user reports delayed waveform scrubbing on iPhone 17 Safari, sometimes
+hearing only "ello" after dragging; normal playback says the full "Hello".
+Source inspection shows every slider input seeks the
+native audio element while playback events also update the slider; this is a
+possible contributor, not a reproduced diagnosis. No playback fix is applied.
+The user requested ideas for a much more striking synthesis experience.
+Real phase/frame-driven visuals would require additional firmware telemetry;
+the existing HTTP metrics describe completed requests.

@@ -58,6 +58,7 @@ idf_component_register(
     EMBED_TXTFILES
         "index.html"
     PRIV_REQUIRES
+        esp_driver_usb_serial_jtag
         esp_event
         esp_http_server
         esp_netif

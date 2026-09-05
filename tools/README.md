@@ -22,7 +22,7 @@ check 16 kHz / 142 frames / 22,720 samples for HQ, verify CRC and repeat-run
 memory recovery, and exercise simultaneous HTTP/serial use. Use a phone on the
 device AP to verify a second request receives 409 promptly while synthesis
 continues. Test disconnect/retry and unchanged legacy playback. The HQ serial
-command is `H <16-hex-nonce> Hello.` followed by a newline; the legacy capture
+command is `H <16-hex-nonce> Hello.` followed by LF or CRLF; the legacy capture
 wrappers below validate the S protocol, not HQ.
 
 Install the sole host dependency and capture the complete fixed-phrase demo:

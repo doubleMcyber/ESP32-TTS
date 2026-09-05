@@ -1105,3 +1105,17 @@ The serial command loop now runs in its own 48 KiB PSRAM task, matching the
 HTTP worker's budget. Model/SPIFFS initialization remains on app_main's
 internal stack. The worker logs minimum remaining stack after HQ commands.
 Request/serial host contracts pass; renewed physical acceptance is pending.
+
+Commit `259c87a` passed three physical HQ repeats at 19.387285, 19.378995,
+and 19.375383 seconds with historical CRC `2521995372`. Internal heap stayed
+47,035 bytes and PSRAM stayed 1,547,952 bytes before/after each request.
+Quote/backslash metadata round-tripped correctly before a frame-limit error.
+Minimum remaining serial stack was 4,352 bytes; eSpeak's `MakePhonemeList`
+alone has a 32,304-byte compiled frame in addition to the frames above.
+
+The next physical boundary test caught an earlier transport assumption:
+`CONFIG_LIBC_STDIN_LINE_ENDING_CR` converts interior CR to LF before the
+parser. The captured BEGIN showed truncated `Hello.` instead of rejecting
+`Hello.\rjunk`. The USB VFS now uses LF receive mode so raw CR bytes reach
+validation. The parser still accepts terminal CRLF. The failed test and raw
+BEGIN are retained under `/tmp/esp32-clean-release.FsuMYE/serial-edges`.

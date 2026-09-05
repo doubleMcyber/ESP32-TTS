@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "driver/usb_serial_jtag_vfs.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_psram.h"
@@ -786,6 +787,8 @@ void app_main(void)
 {
     setvbuf(stdin, NULL, _IONBF, 0);
     setvbuf(stdout, NULL, _IONBF, 0);
+    /* Preserve interior CR bytes for validation; the parser accepts CRLF. */
+    usb_serial_jtag_vfs_set_rx_line_endings(ESP_LINE_ENDINGS_LF);
 
     const size_t psram_size = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
     printf("SNT READY commit=%s psram=%zu arena=%u path=%s\n",

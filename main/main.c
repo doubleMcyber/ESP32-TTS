@@ -15,6 +15,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "g2p/esp_g2p.h"
@@ -723,41 +724,9 @@ static bool parse_serial_command(char *command, char nonce[17],
     return true;
 }
 
-void app_main(void)
+static void serial_worker(void *argument)
 {
-    setvbuf(stdin, NULL, _IONBF, 0);
-    setvbuf(stdout, NULL, _IONBF, 0);
-
-    const size_t psram_size = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
-    printf("SNT READY commit=%s psram=%zu arena=%u path=%s\n",
-           FIRMWARE_COMMIT, psram_size, SNT_ARENA_BYTES, SNT_KERNEL_PATH);
-    if (psram_size != 2U * 1024U * 1024U) {
-        printf("SNT FATAL expected exactly 2097152 bytes Quad PSRAM\n");
-        return;
-    }
-
-    snt_port_esp32s3_start_worker();
-    snt_runtime_init();
-    if (!s_synth_mutex) {
-        printf("SNT FATAL failed to create synthesis mutex\n");
-        return;
-    }
-
-    const esp_err_t web_rc = snt_web_start();
-    if (web_rc == ESP_OK) {
-        printf("SNT AP ssid=%s password=%s url=%s\n",
-               SNT_AP_SSID, SNT_AP_PASSWORD, SNT_AP_URL);
-    } else {
-        printf("SNT WEB unavailable rc=%s; serial checkpoint remains active\n",
-               esp_err_to_name(web_rc));
-    }
-#ifdef SNT_SPECTRAL_PROBE
-    if (run_spectral_probe_locked() != 0) {
-        printf("SNT FATAL spectral candidate hardware probe failed\n");
-        return;
-    }
-#endif
-
+    (void)argument;
     char boot_id[17];
     snprintf(boot_id, sizeof(boot_id), "%08" PRIx32 "%08" PRIx32,
              esp_random(), esp_random());
@@ -781,8 +750,11 @@ void app_main(void)
             command[18] == ' ') {
             char nonce[17];
             memcpy(nonce, command + 2, 16); nonce[16] = '\0';
-            if (strspn(nonce, "0123456789abcdefABCDEF") == 16)
+            if (strspn(nonce, "0123456789abcdefABCDEF") == 16) {
                 run_hq_text_demo(nonce, boot_id, command + 19);
+                printf("SNT SERIAL stack_free_min=%u\n",
+                       (unsigned)uxTaskGetStackHighWaterMark(NULL));
+            }
             continue;
         }
 #ifdef SNT_SPECTRAL_PROBE
@@ -808,4 +780,44 @@ void app_main(void)
         if (rc != 0) printf("SNT ERROR stream write failed rc=%d\n", rc);
         else printf("SNT READY nonce=%s\n", nonce);
     }
+}
+
+void app_main(void)
+{
+    setvbuf(stdin, NULL, _IONBF, 0);
+    setvbuf(stdout, NULL, _IONBF, 0);
+
+    const size_t psram_size = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
+    printf("SNT READY commit=%s psram=%zu arena=%u path=%s\n",
+           FIRMWARE_COMMIT, psram_size, SNT_ARENA_BYTES, SNT_KERNEL_PATH);
+    if (psram_size != 2U * 1024U * 1024U) {
+        printf("SNT FATAL expected exactly 2097152 bytes Quad PSRAM\n");
+        return;
+    }
+    snt_port_esp32s3_start_worker();
+    snt_runtime_init();
+    if (!s_synth_mutex) {
+        printf("SNT FATAL failed to create synthesis mutex\n");
+        return;
+    }
+    /* SPIFFS/cache initialization must finish on this internal stack. */
+    const esp_err_t web_rc = snt_web_start();
+    if (web_rc == ESP_OK) {
+        printf("SNT AP ssid=%s password=%s url=%s\n",
+               SNT_AP_SSID, SNT_AP_PASSWORD, SNT_AP_URL);
+    } else {
+        printf("SNT WEB unavailable rc=%s; serial checkpoint remains active\n",
+               esp_err_to_name(web_rc));
+    }
+#ifdef SNT_SPECTRAL_PROBE
+    if (run_spectral_probe_locked() != 0) {
+        printf("SNT FATAL spectral candidate hardware probe failed\n");
+        return;
+    }
+#endif
+    /* eSpeak's nested frames exceed app_main's 10 KiB stack. Keep the serial
+     * frontend/inference path on the same stack budget as the HTTP worker. */
+    if (xTaskCreatePinnedToCoreWithCaps(serial_worker, "snt-serial", 48U * 1024U,
+            NULL, tskIDLE_PRIORITY + 1, NULL, 0, MALLOC_CAP_SPIRAM) != pdPASS)
+        printf("SNT FATAL failed to create serial worker\n");
 }

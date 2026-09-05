@@ -1083,3 +1083,25 @@ addition; authored changes pass whitespace checks.
 Clean-checkout validation, the newly connected board's USB acceptance, and
 phone HTTP/disconnect/concurrency acceptance are pending at this checkpoint.
 No Git remote is configured; the destination has been requested from the user.
+
+### Device acceptance exposed serial stack exhaustion
+
+Clean commit `38b9021` passed the full host suite and a clean ESP-IDF build.
+Flashing verified all written hashes. All eight legacy USB captures passed
+with unchanged frame/sample contracts and 36,643 bytes of internal heap before
+and after each run. The first HQ request then crashed after correct Hello IDs
+and BEGIN metadata. The saved trace is under
+`/tmp/esp32-clean-release.FsuMYE/hq-device/hello-1/serial.log`; the 90-second
+capture timeout is a failed acceptance result, not a latency measurement.
+
+The interrupt assertion occurred in `vTaskGenericNotifyGiveFromISR` while
+acoustic inference was running. Compiled stack frames explain the corruption:
+the serial HQ handler uses 3,344 bytes, its Kokoro frontend uses 1,200, and
+eSpeak's nested `TranslateClauseWithTerminator` uses 7,040. These already
+exceed the configured 10,240-byte main-task stack before deeper translation
+calls. The old local and clean sdkconfig values are identical.
+
+The serial command loop now runs in its own 48 KiB PSRAM task, matching the
+HTTP worker's budget. Model/SPIFFS initialization remains on app_main's
+internal stack. The worker logs minimum remaining stack after HQ commands.
+Request/serial host contracts pass; renewed physical acceptance is pending.

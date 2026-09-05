@@ -450,10 +450,22 @@ static void finish_job(void)
 static void web_worker(void *argument)
 {
     (void)argument;
+#ifdef CONFIG_HEAP_TASK_TRACKING
+    uint32_t sequence = 0;
+#endif
     for (;;) {
         xSemaphoreTake(s_job_ready, portMAX_DELAY);
+#ifdef CONFIG_HEAP_TASK_TRACKING
+        char token[13];
+        if (++sequence == 0) ++sequence;
+        snprintf(token, sizeof(token), "web-%08" PRIx32, sequence);
+        snt_heap_checkpoint("before", token);
+#endif
         run_worker_job();
         finish_job();
+#ifdef CONFIG_HEAP_TASK_TRACKING
+        snt_heap_checkpoint("after", token);
+#endif
     }
 }
 

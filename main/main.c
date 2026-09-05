@@ -10,6 +10,9 @@
 #include "app.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_heap_caps.h"
+#ifdef CONFIG_HEAP_TASK_TRACKING
+#include "esp_heap_task_info.h"
+#endif
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_random.h"
@@ -106,6 +109,32 @@ static hq_acoustic_model s_hq_acoustic;
 static hq_fargan_model s_hq_fargan;
 static bool s_hq_ready;
 
+#ifdef CONFIG_HEAP_TASK_TRACKING
+void snt_heap_checkpoint(const char *phase, const char *nonce)
+{
+    TaskHandle_t current = xTaskGetCurrentTaskHandle();
+    heap_task_totals_t total = {.task = current};
+    size_t count = 1;
+    heap_task_info_params_t params = {
+        .caps = {MALLOC_CAP_INTERNAL, MALLOC_CAP_SPIRAM},
+        .mask = {MALLOC_CAP_INTERNAL, MALLOC_CAP_SPIRAM},
+        .totals = &total,
+        .num_totals = &count,
+        .max_totals = 1,
+    };
+    (void)heap_caps_get_per_task_info(&params);
+    flockfile(stdout);
+    printf("SNT TASK_HEAP task=%s phase=%s nonce=%s "
+           "internal_bytes=%zu internal_blocks=%zu "
+           "psram_bytes=%zu psram_blocks=%zu\n",
+           pcTaskGetName(current), phase, nonce, total.size[0], total.count[0],
+           total.size[1], total.count[1]);
+    fflush(stdout);
+    (void)fsync(fileno(stdout));
+    funlockfile(stdout);
+}
+#endif
+
 static size_t align16_size(size_t value)
 {
     return (value + 15U) & ~(size_t)15U;
@@ -150,11 +179,15 @@ static int write_frame(uint8_t type, uint32_t seq, const void *payload,
         .crc32 = crc32_update(0, payload, payload_len),
     };
     memcpy(header.magic, magic, sizeof(magic));
-    if (write_all(&header, sizeof(header)) != 0) return -1;
-    if (payload_len && write_all(payload, payload_len) != 0) return -1;
+    int result = -1;
+    flockfile(stdout);
+    if (write_all(&header, sizeof(header)) != 0) goto done;
+    if (payload_len && write_all(payload, payload_len) != 0) goto done;
     fflush(stdout);
-    if (fsync(fileno(stdout)) != 0) return -1;
-    return 0;
+    if (fsync(fileno(stdout)) == 0) result = 0;
+done:
+    funlockfile(stdout);
+    return result;
 }
 
 static size_t internal_free(void)
@@ -752,7 +785,9 @@ static void serial_worker(void *argument)
             char nonce[17];
             memcpy(nonce, command + 2, 16); nonce[16] = '\0';
             if (strspn(nonce, "0123456789abcdefABCDEF") == 16) {
+                snt_heap_checkpoint("before", nonce);
                 run_hq_text_demo(nonce, boot_id, command + 19);
+                snt_heap_checkpoint("after", nonce);
                 printf("SNT SERIAL stack_free_min=%u\n",
                        (unsigned)uxTaskGetStackHighWaterMark(NULL));
             }
@@ -774,10 +809,12 @@ static void serial_worker(void *argument)
                    snt_phrase_count() - 1U);
             continue;
         }
+        snt_heap_checkpoint("before", nonce);
         esp_log_level_set("*", ESP_LOG_NONE);
         const int rc = kristin ? run_kristin_demo(nonce, boot_id)
                                : run_demo(nonce, boot_id, phrase_index);
         esp_log_level_set("*", ESP_LOG_ERROR);
+        snt_heap_checkpoint("after", nonce);
         if (rc != 0) printf("SNT ERROR stream write failed rc=%d\n", rc);
         else printf("SNT READY nonce=%s\n", nonce);
     }

@@ -61,6 +61,16 @@ typedef enum {
     SNT_RUN_INVALID_INPUT,
 } snt_run_result_t;
 
+#ifdef CONFIG_HEAP_TASK_TRACKING
+void snt_heap_checkpoint(const char *phase, const char *nonce);
+#else
+static inline void snt_heap_checkpoint(const char *phase, const char *nonce)
+{
+    (void)phase;
+    (void)nonce;
+}
+#endif
+
 void snt_runtime_init(void);
 snt_run_result_t snt_run_ids(const int32_t *ids,
                              int id_count,

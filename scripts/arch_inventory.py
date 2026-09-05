@@ -30,6 +30,7 @@ ROOT_INPUTS = (
     "dependencies.lock",
     "partitions.csv",
     "sdkconfig.defaults",
+    "sdkconfig.heap-diagnostics",
 )
 INPUT_ROOTS = (
     "components",

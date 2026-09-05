@@ -10,7 +10,8 @@
         "main/CMakeLists.txt",
         "main/idf_component.yml",
         "partitions.csv",
-        "sdkconfig.defaults"
+        "sdkconfig.defaults",
+        "sdkconfig.heap-diagnostics"
       ]
     },
     {

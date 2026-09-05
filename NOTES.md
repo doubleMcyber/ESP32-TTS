@@ -1163,3 +1163,13 @@ Acceptance remains open for a reviewed memory criterion, a complete CRLF
 capture, and phone HTTP playback/busy/disconnect/concurrency checks. The Mac's
 Wi-Fi was not changed. No remote is configured, so commits remain local on
 `improvements/hq-runtime-hardening`; the remote URL is still pending.
+
+The user authorized revising the heap criterion. An optional
+`sdkconfig.heap-diagnostics` build now samples live bytes and block counts
+owned by the serial/HTTP worker before and after each complete request.
+The SDK attributes blocks to their allocating task, even when another task
+frees them. The intended acceptance is a fixed allocation baseline after one
+recorded warmup, with global heap totals retained as observations. Sampling
+uses stack storage. Complete serial frames now hold the stdout lock so HTTP
+diagnostic text cannot interrupt their header/payload. Host request contracts
+pass; diagnostic-build and device results are pending.

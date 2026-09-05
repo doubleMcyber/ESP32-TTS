@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "app.h"
 #include "esp_heap_caps.h"
@@ -12,10 +13,19 @@
 #include "esp_psram.h"
 #include "esp_random.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "g2p/esp_g2p.h"
+#include "hq_acoustic.h"
+#include "hq_fargan.h"
+#include "model/front_q8_meta.h"
+#include "model/hq_manifest.h"
+#include "snt_kristin_q8.h"
 #include "snt_tts.h"
+#include "spectral_probe.h"
+#include "text_input.h"
 #include "web.h"
 
 #define FRAME_VERSION 1U
@@ -28,6 +38,38 @@ extern const unsigned char front_start[] asm("_binary_front_q8_bin_start");
 extern const unsigned char front_end[] asm("_binary_front_q8_bin_end");
 extern const unsigned char model_start[] asm("_binary_model_q8_bin_start");
 extern const unsigned char model_end[] asm("_binary_model_q8_bin_end");
+extern const unsigned char kristin_front_start[]
+    asm("_binary_front_f32_bin_start");
+extern const unsigned char kristin_front_end[]
+    asm("_binary_front_f32_bin_end");
+extern const unsigned char kristin_meta_start[]
+    asm("_binary_meta_q8_bin_start");
+extern const unsigned char kristin_meta_end[]
+    asm("_binary_meta_q8_bin_end");
+extern const unsigned char kristin_weights_start[]
+    asm("_binary_weights_q8_bin_start");
+extern const unsigned char kristin_weights_end[]
+    asm("_binary_weights_q8_bin_end");
+extern const unsigned char hq_vocoder_weights_start[]
+    asm("_binary_hq_vocoder_weights_q8_bin_start");
+extern const unsigned char hq_vocoder_weights_end[]
+    asm("_binary_hq_vocoder_weights_q8_bin_end");
+extern const unsigned char hq_vocoder_params_start[]
+    asm("_binary_hq_vocoder_params_f32_bin_start");
+extern const unsigned char hq_vocoder_params_end[]
+    asm("_binary_hq_vocoder_params_f32_bin_end");
+extern const unsigned char hq_acoustic_weights_start[]
+    asm("_binary_hq_acoustic_weights_q8_bin_start");
+extern const unsigned char hq_acoustic_weights_end[]
+    asm("_binary_hq_acoustic_weights_q8_bin_end");
+extern const unsigned char hq_acoustic_params_start[]
+    asm("_binary_hq_acoustic_params_f32_bin_start");
+extern const unsigned char hq_acoustic_params_end[]
+    asm("_binary_hq_acoustic_params_f32_bin_end");
+extern const unsigned char hq_tanh_lut_start[]
+    asm("_binary_hq_tanh_lut_f32_bin_start");
+extern const unsigned char hq_tanh_lut_end[]
+    asm("_binary_hq_tanh_lut_f32_bin_end");
 
 extern void snt_port_esp32s3_start_worker(void);
 
@@ -56,6 +98,16 @@ typedef struct {
 
 static uint8_t s_arena[SNT_ARENA_BYTES] __attribute__((aligned(16)));
 static SemaphoreHandle_t s_synth_mutex;
+static snt_kristin_q8_model s_kristin;
+static bool s_kristin_ready;
+static hq_acoustic_model s_hq_acoustic;
+static hq_fargan_model s_hq_fargan;
+static bool s_hq_ready;
+
+static size_t align16_size(size_t value)
+{
+    return (value + 15U) & ~(size_t)15U;
+}
 
 static uint32_t crc32_update(uint32_t crc, const void *data, size_t size)
 {
@@ -71,6 +123,18 @@ static uint32_t crc32_update(uint32_t crc, const void *data, size_t size)
     return ~crc;
 }
 
+static int write_all(const void *data, size_t size)
+{
+    const uint8_t *cursor = data;
+    while (size > 0) {
+        const size_t written = fwrite(cursor, 1, size, stdout);
+        if (written == 0) return -1;
+        cursor += written;
+        size -= written;
+    }
+    return 0;
+}
+
 static int write_frame(uint8_t type, uint32_t seq, const void *payload,
                        uint32_t payload_len)
 {
@@ -84,9 +148,10 @@ static int write_frame(uint8_t type, uint32_t seq, const void *payload,
         .crc32 = crc32_update(0, payload, payload_len),
     };
     memcpy(header.magic, magic, sizeof(magic));
-    if (fwrite(&header, 1, sizeof(header), stdout) != sizeof(header)) return -1;
-    if (payload_len && fwrite(payload, 1, payload_len, stdout) != payload_len) return -1;
+    if (write_all(&header, sizeof(header)) != 0) return -1;
+    if (payload_len && write_all(payload, payload_len) != 0) return -1;
     fflush(stdout);
+    if (fsync(fileno(stdout)) != 0) return -1;
     return 0;
 }
 
@@ -127,15 +192,64 @@ static int float_pcm_callback(const float *pcm, int n_samples, void *user)
 void snt_runtime_init(void)
 {
     if (!s_synth_mutex) s_synth_mutex = xSemaphoreCreateMutex();
+    if (!s_kristin_ready &&
+        (size_t)(kristin_front_end - kristin_front_start) ==
+            SNT_KRISTIN_FRONT_BYTES &&
+        (size_t)(kristin_meta_end - kristin_meta_start) ==
+            SNT_KRISTIN_META_BYTES &&
+        (size_t)(kristin_weights_end - kristin_weights_start) ==
+            SNT_KRISTIN_WEIGHT_BYTES) {
+        s_kristin_ready = snt_kristin_q8_init(
+            &s_kristin, kristin_front_start, SNT_KRISTIN_FRONT_BYTES,
+            kristin_meta_start, SNT_KRISTIN_META_BYTES,
+            (const int8_t *)kristin_weights_start,
+            SNT_KRISTIN_WEIGHT_BYTES) == SNT_KRISTIN_Q8_OK;
+    }
+    if (!s_hq_ready &&
+        hq_acoustic_init(&s_hq_acoustic, hq_acoustic_weights_start,
+                         hq_acoustic_weights_end - hq_acoustic_weights_start,
+                         hq_acoustic_params_start,
+                         hq_acoustic_params_end - hq_acoustic_params_start) == 0 &&
+        hq_fargan_init(&s_hq_fargan, hq_vocoder_weights_start,
+                       hq_vocoder_weights_end - hq_vocoder_weights_start,
+                       hq_vocoder_params_start,
+                       hq_vocoder_params_end - hq_vocoder_params_start) == 0 &&
+        hq_fargan_set_tanh_lut(
+            &s_hq_fargan, hq_tanh_lut_start,
+            hq_tanh_lut_end - hq_tanh_lut_start) == 0) {
+        s_hq_ready = true;
+    }
 }
 
-snt_run_result_t snt_run_phrase(const snt_phrase_t *phrase,
+#ifdef SNT_SPECTRAL_PROBE
+static int run_spectral_probe_locked(void)
+{
+    if (xSemaphoreTake(s_synth_mutex, portMAX_DELAY) != pdTRUE) return -1;
+    const int rc = snt_spectral_probe_run(s_arena, sizeof(s_arena));
+    xSemaphoreGive(s_synth_mutex);
+    return rc;
+}
+#endif
+
+static bool input_ids_valid(const int32_t *ids, int id_count)
+{
+    if (!ids || id_count <= 0 || id_count > FRONT_DUR_MAX_TOKENS) return false;
+    for (int i = 0; i < id_count; ++i)
+        if (ids[i] < 0 || ids[i] >= FRONT_AC_VOCAB) return false;
+    return true;
+}
+
+static snt_run_result_t run_ids(const int32_t *ids,
+                                int id_count,
+                                int max_frames,
+                                int expected_frames,
                                 snt_pcm16_cb callback,
                                 void *user,
                                 snt_run_metrics_t *metrics,
                                 TickType_t wait_ticks)
 {
-    if (!phrase || !callback || !metrics || !s_synth_mutex) return SNT_RUN_FAILED;
+    if (!callback || !metrics || !s_synth_mutex) return SNT_RUN_FAILED;
+    if (!input_ids_valid(ids, id_count)) return SNT_RUN_INVALID_INPUT;
     if (xSemaphoreTake(s_synth_mutex, wait_ticks) != pdTRUE) return SNT_RUN_BUSY;
 
     memset(metrics, 0, sizeof(*metrics));
@@ -155,15 +269,17 @@ snt_run_result_t snt_run_phrase(const snt_phrase_t *phrase,
         .arena = s_arena,
         .arena_size = sizeof(s_arena),
         .dur_override = NULL,
+        .max_frames = max_frames,
     };
     snt_stats stats = {0};
-    const int rc = snt_synthesize(&config, phrase->ids, phrase->id_count,
+    const int rc = snt_synthesize(&config, ids, id_count,
                                   float_pcm_callback, &sink, &stats);
 
     metrics->internal_free_after = internal_free();
     metrics->psram_free_after = psram_free();
     metrics->frames = stats.frames;
     metrics->samples = stats.samples;
+    metrics->sample_rate = SNT_SAMPLE_RATE;
     metrics->elapsed_us = stats.elapsed_us;
     metrics->audio_ms = (double)stats.samples * 1000.0 / SNT_SAMPLE_RATE;
     metrics->rtf = metrics->audio_ms > 0.0
@@ -173,14 +289,214 @@ snt_run_result_t snt_run_phrase(const snt_phrase_t *phrase,
     metrics->arena_peak = stats.arena_peak;
 
     snt_run_result_t result = SNT_RUN_OK;
-    if (rc != 0 || sink.failed || sink.samples != (uint32_t)stats.samples) {
+    if (rc == SNT_ERR_FRAME_LIMIT) {
+        result = SNT_RUN_FRAME_LIMIT;
+    } else if (rc == SNT_ERR_INVALID_INPUT) {
+        result = SNT_RUN_INVALID_INPUT;
+    } else if (rc != SNT_OK || sink.failed ||
+               sink.samples != (uint32_t)stats.samples) {
         result = SNT_RUN_FAILED;
-    } else if (stats.frames != phrase->expected_frames ||
-               stats.samples != phrase->expected_frames * 256) {
+    } else if (expected_frames > 0 &&
+               (stats.frames != expected_frames ||
+                stats.samples != expected_frames * 256)) {
         result = SNT_RUN_CONTRACT_MISMATCH;
     }
     xSemaphoreGive(s_synth_mutex);
     return result;
+}
+
+snt_run_result_t snt_run_ids_kristin(const int32_t *ids,
+                                     int id_count,
+                                     int max_frames,
+                                     snt_pcm16_cb callback,
+                                     void *user,
+                                     snt_run_metrics_t *metrics,
+                                     TickType_t wait_ticks)
+{
+    size_t workspace_bytes;
+    void *workspace;
+    snt_kristin_q8_stats stats = {0};
+    runtime_sink_t sink;
+    int rc;
+    int64_t start_us;
+    if (max_frames <= 0 || max_frames > SNT_MAX_DYNAMIC_FRAMES)
+        return SNT_RUN_INVALID_INPUT;
+    if (!callback || !metrics || !s_synth_mutex || !s_kristin_ready ||
+        !ids || id_count <= 0 || id_count > s_kristin.front.d_max_tokens)
+        return SNT_RUN_INVALID_INPUT;
+    for (int i = 0; i < id_count; ++i)
+        if (ids[i] < 0 || ids[i] >= s_kristin.front.d_vocab ||
+            ids[i] >= s_kristin.front.a_vocab)
+            return SNT_RUN_INVALID_INPUT;
+    if (xSemaphoreTake(s_synth_mutex, wait_ticks) != pdTRUE)
+        return SNT_RUN_BUSY;
+
+    memset(metrics, 0, sizeof(*metrics));
+    metrics->internal_free_before = internal_free();
+    metrics->psram_free_before = psram_free();
+    workspace_bytes = snt_kristin_q8_workspace_bytes(
+        &s_kristin, id_count, max_frames);
+    workspace = heap_caps_malloc(workspace_bytes,
+                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!workspace) {
+        metrics->internal_free_after = internal_free();
+        metrics->psram_free_after = psram_free();
+        xSemaphoreGive(s_synth_mutex);
+        return SNT_RUN_FAILED;
+    }
+    sink = (runtime_sink_t){
+        .callback = callback,
+        .user = user,
+    };
+    start_us = esp_timer_get_time();
+    rc = snt_kristin_q8_synthesize(
+        &s_kristin, ids, id_count, 1.08f, max_frames,
+        float_pcm_callback, &sink, workspace, workspace_bytes, &stats);
+    metrics->elapsed_us = esp_timer_get_time() - start_us;
+    heap_caps_free(workspace);
+    metrics->internal_free_after = internal_free();
+    metrics->psram_free_after = psram_free();
+    metrics->frames = stats.frames;
+    metrics->samples = stats.samples;
+    metrics->sample_rate = SNT_SAMPLE_RATE;
+    metrics->audio_ms = (double)stats.samples * 1000.0 / SNT_SAMPLE_RATE;
+    metrics->rtf = metrics->audio_ms > 0.0
+                       ? (double)metrics->elapsed_us /
+                             (metrics->audio_ms * 1000.0)
+                       : 0.0;
+    metrics->pcm_crc32 = sink.pcm_crc32;
+    metrics->arena_peak = stats.workspace_peak;
+    xSemaphoreGive(s_synth_mutex);
+    if (rc == SNT_KRISTIN_Q8_FRAME_LIMIT) return SNT_RUN_FRAME_LIMIT;
+    if (rc == SNT_KRISTIN_Q8_INVALID) return SNT_RUN_INVALID_INPUT;
+    if (rc != SNT_KRISTIN_Q8_OK || sink.failed ||
+        sink.samples != (uint32_t)stats.samples)
+        return SNT_RUN_FAILED;
+    return SNT_RUN_OK;
+}
+
+snt_run_result_t snt_run_ids_hq(const int32_t *ids,
+                                int id_count,
+                                int max_frames,
+                                snt_pcm16_cb callback,
+                                void *user,
+                                snt_run_metrics_t *metrics,
+                                TickType_t wait_ticks)
+{
+    if (!callback || !metrics || !s_synth_mutex || !s_hq_ready || !ids ||
+        id_count <= 0 || id_count > 80 || max_frames <= 0 ||
+        max_frames > SNT_MAX_DYNAMIC_FRAMES)
+        return SNT_RUN_INVALID_INPUT;
+    for (int i = 0; i < id_count; ++i)
+        if ((unsigned)ids[i] >= HQ_ACOUSTIC_VOCAB) return SNT_RUN_INVALID_INPUT;
+    if (xSemaphoreTake(s_synth_mutex, wait_ticks) != pdTRUE) return SNT_RUN_BUSY;
+
+    memset(metrics, 0, sizeof(*metrics));
+    metrics->internal_free_before = internal_free();
+    metrics->psram_free_before = psram_free();
+    const size_t acoustic_bytes = align16_size(
+        hq_acoustic_workspace_bytes(id_count, max_frames));
+    const size_t feature_bytes = align16_size(
+        (size_t)max_frames * HQ_ACOUSTIC_CHANNELS * sizeof(float));
+    const size_t vocoder_bytes = align16_size(hq_fargan_workspace_bytes());
+    const size_t audio_bytes = align16_size(
+        (size_t)max_frames * HQ_FARGAN_FRAME_SAMPLES * sizeof(float));
+    const size_t total_bytes = acoustic_bytes + feature_bytes + vocoder_bytes +
+                               audio_bytes;
+    uint8_t *allocation = heap_caps_aligned_alloc(
+        16, total_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!allocation) {
+        metrics->internal_free_after = internal_free();
+        metrics->psram_free_after = psram_free();
+        xSemaphoreGive(s_synth_mutex);
+        return SNT_RUN_FAILED;
+    }
+    float *features = (float *)(allocation + acoustic_bytes);
+    void *vocoder_workspace = allocation + acoustic_bytes + feature_bytes;
+    float *audio = (float *)(allocation + acoustic_bytes + feature_bytes +
+                             vocoder_bytes);
+    int32_t durations[80];
+    int frames = 0;
+    size_t cached_bytes = 0;
+    runtime_sink_t sink = {.callback = callback, .user = user};
+    const int64_t start_us = esp_timer_get_time();
+    int rc = hq_acoustic_predict(&s_hq_acoustic, ids, id_count, 80, max_frames,
+                                 durations, features, &frames,
+                                 allocation, acoustic_bytes);
+    const int64_t acoustic_end_us = esp_timer_get_time();
+    printf("SNT HQ_STAGE acoustic_us=%" PRId64 " frames=%d\n",
+           acoustic_end_us - start_us, frames);
+    if (rc == HQ_ACOUSTIC_OK) {
+        rc = hq_fargan_cache_float_weights(&s_hq_fargan, s_arena,
+                                            sizeof(s_arena));
+        if (rc == HQ_FARGAN_OK) {
+            cached_bytes = HQ_FARGAN_FLOAT_CACHE_BYTES;
+            rc = hq_fargan_synthesize(&s_hq_fargan, features, frames, audio,
+                                      (size_t)frames * HQ_FARGAN_FRAME_SAMPLES,
+                                      vocoder_workspace, vocoder_bytes);
+        }
+    }
+    const int64_t vocoder_end_us = esp_timer_get_time();
+    printf("SNT HQ_STAGE vocoder_us=%" PRId64 " rc=%d\n",
+           vocoder_end_us - acoustic_end_us, rc);
+    if (rc == HQ_FARGAN_OK) {
+        const int samples = frames * HQ_FARGAN_FRAME_SAMPLES;
+        for (int at = 0; at < samples && !sink.failed;
+             at += SNT_MAX_PCM_BLOCK_SAMPLES) {
+            int count = samples - at;
+            if (count > SNT_MAX_PCM_BLOCK_SAMPLES) count = SNT_MAX_PCM_BLOCK_SAMPLES;
+            float_pcm_callback(audio + at, count, &sink);
+        }
+    }
+    metrics->elapsed_us = esp_timer_get_time() - start_us;
+    metrics->frames = frames;
+    metrics->samples = (int)sink.samples;
+    metrics->sample_rate = SNT_HQ_SAMPLE_RATE;
+    metrics->audio_ms = (double)sink.samples * 1000.0 / SNT_HQ_SAMPLE_RATE;
+    metrics->rtf = metrics->audio_ms > 0.0
+                       ? (double)metrics->elapsed_us /
+                             (metrics->audio_ms * 1000.0)
+                       : 0.0;
+    metrics->pcm_crc32 = sink.pcm_crc32;
+    metrics->arena_peak = cached_bytes;
+    metrics->internal_cache_bytes = cached_bytes;
+    metrics->workspace_bytes = total_bytes;
+    heap_caps_free(allocation);
+    metrics->internal_free_after = internal_free();
+    metrics->psram_free_after = psram_free();
+    xSemaphoreGive(s_synth_mutex);
+    if (rc == HQ_ACOUSTIC_FRAME_LIMIT) return SNT_RUN_FRAME_LIMIT;
+    if (rc == HQ_ACOUSTIC_INVALID || rc == HQ_FARGAN_INVALID)
+        return SNT_RUN_INVALID_INPUT;
+    if (rc != HQ_FARGAN_OK || sink.failed ||
+        sink.samples != (uint32_t)frames * HQ_FARGAN_FRAME_SAMPLES)
+        return SNT_RUN_FAILED;
+    return SNT_RUN_OK;
+}
+
+snt_run_result_t snt_run_ids(const int32_t *ids,
+                             int id_count,
+                             int max_frames,
+                             snt_pcm16_cb callback,
+                             void *user,
+                             snt_run_metrics_t *metrics,
+                             TickType_t wait_ticks)
+{
+    if (max_frames <= 0 || max_frames > SNT_MAX_DYNAMIC_FRAMES)
+        return SNT_RUN_INVALID_INPUT;
+    return run_ids(ids, id_count, max_frames, 0, callback, user, metrics,
+                   wait_ticks);
+}
+
+snt_run_result_t snt_run_phrase(const snt_phrase_t *phrase,
+                                snt_pcm16_cb callback,
+                                void *user,
+                                snt_run_metrics_t *metrics,
+                                TickType_t wait_ticks)
+{
+    if (!phrase) return SNT_RUN_FAILED;
+    return run_ids(phrase->ids, phrase->id_count, 0, phrase->expected_frames,
+                   callback, user, metrics, wait_ticks);
 }
 
 static int serial_pcm_callback(const int16_t *pcm, int n_samples, void *user)
@@ -258,21 +574,143 @@ static int run_demo(const char *nonce, const char *boot_id, size_t phrase_index)
     return write_frame(FRAME_END, sink.seq++, end, (uint32_t)end_len);
 }
 
+static int run_hq_text_demo(const char *nonce, const char *boot_id,
+                            const char *text)
+{
+    if (!snt_printable_ascii(text, strlen(text)))
+        return send_error(0, nonce, "expected 1-96 printable ASCII bytes");
+    char escaped_text[SNT_TEXT_MAX_BYTES * 2U + 1U];
+    if (!snt_json_escape_ascii(text, escaped_text, sizeof(escaped_text)))
+        return send_error(0, nonce, "invalid HQ text");
+    int raw_ids[80];
+    int32_t ids[80];
+    const int id_count = esp_g2p_text_to_kokoro_ids(text, raw_ids, 80);
+    if (id_count <= 0) return send_error(0, nonce, "HQ phonemization failed");
+    for (int i = 0; i < id_count; ++i) ids[i] = raw_ids[i];
+    printf("SNT HQ_IDS");
+    for (int i = 0; i < id_count; ++i) printf(" %" PRId32, ids[i]);
+    printf("\n");
+
+    char begin[1536];
+    int begin_len = snprintf(
+        begin, sizeof(begin),
+        "{\"nonce\":\"%s\",\"sample_rate\":%u,\"channels\":1,"
+        "\"bits_per_sample\":16,\"expected_samples\":0,"
+        "\"id_count\":%d,\"firmware_commit\":\"%s\","
+        "\"phrase\":\"%s\",\"boot_id\":\"%s\",\"reset_reason\":%d,"
+        "\"kernel_path\":\"%s\",\"acoustic_weights_sha256\":\"%s\","
+        "\"acoustic_params_sha256\":\"%s\",\"vocoder_weights_sha256\":\"%s\","
+        "\"vocoder_params_sha256\":\"%s\",\"lut_sha256\":\"%s\"}",
+        nonce, SNT_HQ_SAMPLE_RATE, id_count, FIRMWARE_COMMIT, escaped_text, boot_id,
+        (int)esp_reset_reason(), SNT_HQ_KERNEL_PATH,
+        SNT_HQ_ACOUSTIC_WEIGHTS_SHA256, SNT_HQ_ACOUSTIC_PARAMS_SHA256,
+        SNT_HQ_VOCODER_WEIGHTS_SHA256, SNT_HQ_VOCODER_PARAMS_SHA256,
+        SNT_HQ_TANH_LUT_SHA256);
+    if (begin_len < 0 || begin_len >= (int)sizeof(begin)) return -1;
+    serial_sink_t sink = {0};
+    if (write_frame(FRAME_BEGIN, sink.seq++, begin, (uint32_t)begin_len) != 0)
+        return -1;
+
+    snt_run_metrics_t metrics;
+    const snt_run_result_t rc = snt_run_ids_hq(
+        ids, id_count, SNT_MAX_DYNAMIC_FRAMES, serial_pcm_callback, &sink,
+        &metrics, portMAX_DELAY);
+    if (rc != SNT_RUN_OK || sink.failed)
+        return send_error(sink.seq, nonce,
+                          rc == SNT_RUN_FRAME_LIMIT ? "HQ frame limit" :
+                                                     "HQ synthesis failed");
+    char end[768];
+    int end_len = snprintf(
+        end, sizeof(end),
+        "{\"nonce\":\"%s\",\"id_count\":%d,\"frames\":%d,\"samples\":%d,"
+        "\"elapsed_us\":%" PRId64 ",\"audio_ms\":%.3f,\"rtf\":%.6f,"
+        "\"pcm_crc32\":%" PRIu32 ",\"internal_free_before\":%zu,"
+        "\"internal_free_after\":%zu,\"psram_free_before\":%zu,"
+        "\"psram_free_after\":%zu,\"arena_peak\":%zu,"
+        "\"workspace_bytes\":%zu,\"internal_cache_bytes\":%zu}",
+        nonce, id_count, metrics.frames, metrics.samples, metrics.elapsed_us,
+        metrics.audio_ms, metrics.rtf, metrics.pcm_crc32,
+        metrics.internal_free_before, metrics.internal_free_after,
+        metrics.psram_free_before, metrics.psram_free_after,
+        metrics.arena_peak, metrics.workspace_bytes, metrics.internal_cache_bytes);
+    if (end_len < 0 || end_len >= (int)sizeof(end)) return -1;
+    return write_frame(FRAME_END, sink.seq++, end, (uint32_t)end_len);
+}
+
+static int run_kristin_demo(const char *nonce, const char *boot_id)
+{
+    static const int32_t ids[] = {
+        1,0,25,0,120,0,51,0,122,0,88,0,24,0,52,0,26,0,3,0,15,0,120,0,
+        54,0,122,0,32,0,3,0,32,0,35,0,120,0,61,0,24,0,34,0,3,0,15,0,
+        24,0,120,0,33,0,122,0,3,0,120,0,14,0,28,0,59,0,24,0,38,0,10,0,2
+    };
+    const size_t arena_bytes = snt_kristin_q8_workspace_bytes(
+        &s_kristin, sizeof(ids) / sizeof(ids[0]), SNT_MAX_DYNAMIC_FRAMES);
+    char begin[1024];
+    int begin_len = snprintf(
+        begin, sizeof(begin),
+        "{\"nonce\":\"%s\",\"sample_rate\":%u,\"channels\":1,"
+        "\"bits_per_sample\":16,\"expected_samples\":46848,"
+        "\"input_ids_sha256\":\"e587d8577a32c4cfadb9fdf5fb160d7c8d184534a4a33dd67710ba420fab45ed\","
+        "\"front_sha256\":\"%s\",\"model_sha256\":\"%s\","
+        "\"firmware_commit\":\"%s\","
+        "\"phrase\":\"Marlon bought 12 blue apples.\","
+        "\"boot_id\":\"%s\",\"reset_reason\":%d,"
+        "\"arena_bytes\":%zu,\"kernel_path\":\"%s\","
+        "\"duration_override\":false}",
+        nonce, SNT_SAMPLE_RATE, SNT_KRISTIN_FRONT_SHA256,
+        SNT_KRISTIN_WEIGHT_SHA256, FIRMWARE_COMMIT, boot_id,
+        (int)esp_reset_reason(), arena_bytes, SNT_KRISTIN_KERNEL_PATH);
+    if (begin_len < 0 || begin_len >= (int)sizeof(begin)) return -1;
+
+    serial_sink_t sink = {.seq = 0, .failed = 0};
+    if (write_frame(FRAME_BEGIN, sink.seq++, begin, (uint32_t)begin_len) != 0)
+        return -1;
+    snt_run_metrics_t metrics;
+    const snt_run_result_t rc = snt_run_ids_kristin(
+        ids, sizeof(ids) / sizeof(ids[0]), SNT_MAX_DYNAMIC_FRAMES,
+        serial_pcm_callback, &sink, &metrics, portMAX_DELAY);
+    if (rc != SNT_RUN_OK || sink.failed)
+        return send_error(sink.seq, nonce,
+                          rc == SNT_RUN_FRAME_LIMIT
+                              ? "Kristin duration exceeds frame limit"
+                              : "Kristin synthesis or serial stream failed");
+
+    char end[768];
+    int end_len = snprintf(
+        end, sizeof(end),
+        "{\"nonce\":\"%s\",\"frames\":%d,\"samples\":%d,"
+        "\"elapsed_us\":%" PRId64 ",\"audio_ms\":%.3f,\"rtf\":%.6f,"
+        "\"pcm_crc32\":%" PRIu32 ",\"internal_free_before\":%zu,"
+        "\"internal_free_after\":%zu,\"psram_free_before\":%zu,"
+        "\"psram_free_after\":%zu,\"arena_peak\":%zu}",
+        nonce, metrics.frames, metrics.samples, metrics.elapsed_us,
+        metrics.audio_ms, metrics.rtf, metrics.pcm_crc32,
+        metrics.internal_free_before, metrics.internal_free_after,
+        metrics.psram_free_before, metrics.psram_free_after,
+        metrics.arena_peak);
+    if (end_len < 0 || end_len >= (int)sizeof(end)) return -1;
+    return write_frame(FRAME_END, sink.seq++, end, (uint32_t)end_len);
+}
+
 static bool parse_serial_command(char *command, char nonce[17],
-                                 size_t *phrase_index)
+                                 size_t *phrase_index, bool *kristin)
 {
     char *save = NULL;
     const char *verb = strtok_r(command, " \t\r\n", &save);
     const char *nonce_token = strtok_r(NULL, " \t\r\n", &save);
     const char *phrase_token = strtok_r(NULL, " \t\r\n", &save);
     const char *extra = strtok_r(NULL, " \t\r\n", &save);
-    if (!verb || strcmp(verb, "S") != 0 || !nonce_token || extra ||
+    if (!verb || (strcmp(verb, "S") != 0 && strcmp(verb, "K") != 0) ||
+        !nonce_token || extra ||
         strlen(nonce_token) != 16 ||
         strspn(nonce_token, "0123456789abcdefABCDEF") != 16) {
         return false;
     }
 
     size_t selected = 0;
+    *kristin = strcmp(verb, "K") == 0;
+    if (*kristin && phrase_token) return false;
     if (phrase_token) {
         char *end = NULL;
         const unsigned long parsed = strtoul(phrase_token, &end, 10);
@@ -313,27 +751,59 @@ void app_main(void)
         printf("SNT WEB unavailable rc=%s; serial checkpoint remains active\n",
                esp_err_to_name(web_rc));
     }
+#ifdef SNT_SPECTRAL_PROBE
+    if (run_spectral_probe_locked() != 0) {
+        printf("SNT FATAL spectral candidate hardware probe failed\n");
+        return;
+    }
+#endif
 
     char boot_id[17];
     snprintf(boot_id, sizeof(boot_id), "%08" PRIx32 "%08" PRIx32,
              esp_random(), esp_random());
 
-    char command[64];
+    snt_command_buffer command_buffer = {0};
+    char *command = command_buffer.data;
     for (;;) {
-        if (fgets(command, sizeof(command), stdin) == NULL) {
+        const int byte = fgetc(stdin);
+        if (byte == EOF) {
             clearerr(stdin);
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
+        const int line = snt_command_feed(&command_buffer, (unsigned char)byte);
+        if (line == 0) continue;
+        if (line < 0) {
+            printf("SNT ERROR command too long or contains NUL\n");
+            continue;
+        }
+        if (command[0] == 'H' && command[1] == ' ' && strlen(command) > 19 &&
+            command[18] == ' ') {
+            char nonce[17];
+            memcpy(nonce, command + 2, 16); nonce[16] = '\0';
+            if (strspn(nonce, "0123456789abcdefABCDEF") == 16)
+                run_hq_text_demo(nonce, boot_id, command + 19);
+            continue;
+        }
+#ifdef SNT_SPECTRAL_PROBE
+        if (strcmp(command, "P") == 0) {
+            if (run_spectral_probe_locked() != 0)
+                printf("SNT ERROR spectral candidate hardware probe failed\n");
+            continue;
+        }
+#endif
         char nonce[17] = {0};
         size_t phrase_index = 0;
-        if (!parse_serial_command(command, nonce, &phrase_index)) {
-            printf("SNT ERROR expected: S <16-hex-nonce> [phrase-id 0-%zu]\n",
+        bool kristin = false;
+        if (!parse_serial_command(command, nonce, &phrase_index, &kristin)) {
+            printf("SNT ERROR expected: S <16-hex-nonce> [phrase-id 0-%zu] "
+                   "or K <16-hex-nonce>\n",
                    snt_phrase_count() - 1U);
             continue;
         }
         esp_log_level_set("*", ESP_LOG_NONE);
-        const int rc = run_demo(nonce, boot_id, phrase_index);
+        const int rc = kristin ? run_kristin_demo(nonce, boot_id)
+                               : run_demo(nonce, boot_id, phrase_index);
         esp_log_level_set("*", ESP_LOG_ERROR);
         if (rc != 0) printf("SNT ERROR stream write failed rc=%d\n", rc);
         else printf("SNT READY nonce=%s\n", nonce);

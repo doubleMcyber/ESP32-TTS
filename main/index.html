@@ -59,7 +59,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       line-height: 1.5;
     }
 
-    button, select { font: inherit; }
+    button, select, textarea { font: inherit; }
 
     .shell {
       width: min(1120px, calc(100% - 40px));
@@ -127,14 +127,36 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       font-weight: 700;
     }
 
-    select {
+    select, textarea {
       width: 100%;
-      min-height: 48px;
-      padding: 10px 38px 10px 12px;
+      padding: 10px 12px;
       border: 1px solid var(--line);
       border-radius: var(--radius);
       background: var(--surface);
       color: var(--text);
+    }
+
+    select { min-height: 48px; padding-inline-end: 38px; }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .input-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 7px 0 17px;
+      color: var(--muted);
+      font-size: .82rem;
+    }
+
+    .input-meta span:last-child {
+      flex: 0 0 auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
     }
 
     .helper {
@@ -159,7 +181,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     button:active:not(:disabled) { transform: translateY(1px); }
     button:disabled { cursor: wait; opacity: .58; }
 
-    button:focus-visible, select:focus-visible, audio:focus-visible {
+    button:focus-visible, select:focus-visible, textarea:focus-visible, audio:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 3px;
     }
@@ -213,6 +235,47 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       display: block;
       width: 100%;
       margin-top: 3px;
+    }
+
+    .waveform-frame {
+      position: relative;
+      height: 96px;
+      margin-top: 14px;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--surface-2);
+    }
+
+    #waveform {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .waveform-playhead {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 2px;
+      background: var(--accent);
+      opacity: 0;
+      transform: translateX(-1px);
+      pointer-events: none;
+    }
+
+    .waveform-frame[data-ready] .waveform-playhead { opacity: 1; }
+
+    .waveform-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 7px 2px 0;
+      color: var(--muted);
+      font-size: .72rem;
+    }
+
+    .waveform-caption span:first-child {
+      font-weight: 780;
+      letter-spacing: .045em;
     }
 
     .role-note {
@@ -291,7 +354,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     <header>
       <div>
         <h1>ESP32 neural speech</h1>
-        <p>Choose a stored phrase. The board runs duration, acoustic, and waveform inference, then returns a fresh WAV.</p>
+        <p>Type English text. The board phonemizes it, runs all three neural stages, and returns a fresh WAV.</p>
       </div>
       <span class="network">OFFLINE AP</span>
     </header>
@@ -299,22 +362,41 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     <main>
       <section class="panel operator" aria-labelledby="operator-title">
         <h2 id="operator-title">Synthesize on the board</h2>
-        <label for="phrase">Supported phrase</label>
+        <label for="mode">Voice mode</label>
+        <select id="mode" disabled>
+          <option value="hq">HQ English text · 16 kHz</option>
+          <option value="legacy">Legacy presets · 22.05 kHz</option>
+        </select>
+        <label for="phrase" style="margin-top: 16px">Preset</label>
         <select id="phrase" disabled>
           <option>Loading phrase table</option>
         </select>
-        <p class="helper">Each option maps to a stored Piper phoneme-ID array on the ESP32.</p>
+        <p id="mode-guidance" class="helper">HQ supports short text, up to 1.84 seconds of generated audio. Start with Hello.</p>
+        <label for="speech-text">Text to synthesize</label>
+        <textarea id="speech-text" maxlength="96" required aria-describedby="text-guidance" disabled></textarea>
+        <div id="text-guidance" class="input-meta">
+          <span id="text-hint">Printable English ASCII; shorter inputs work best.</span>
+          <span id="text-count">0 / 96</span>
+        </div>
         <button id="synthesize" type="button" disabled>Synthesize and play</button>
 
         <ol class="states" aria-label="Synthesis state" aria-live="polite">
-          <li id="state-0"><span>PHONEMIZING</span><small>stored ID lookup</small></li>
-          <li id="state-1"><span>NEURAL INFERENCE</span><small>ESP32-S3</small></li>
-          <li id="state-2"><span>WAV READY</span><small>22.05 kHz PCM16</small></li>
+          <li id="state-0"><span>REQUEST READY</span><small>bounded text</small></li>
+          <li id="state-1"><span>ON-DEVICE SYNTHESIS</span><small>eSpeak-ng + neural</small></li>
+          <li id="state-2"><span>WAV READY</span><small>mono PCM16</small></li>
         </ol>
 
         <p id="error" class="error" role="alert" hidden></p>
         <audio id="audio" controls preload="none"></audio>
-        <p class="role-note">This phone or Mac is only the selector, display, and speaker. Speech inference runs on the ESP32 with no upstream connection.</p>
+        <div id="waveform-frame" class="waveform-frame">
+          <canvas id="waveform" role="img" aria-label="No waveform yet. Synthesize a phrase to inspect the returned WAV."></canvas>
+          <span id="waveform-playhead" class="waveform-playhead" aria-hidden="true"></span>
+        </div>
+        <div class="waveform-caption">
+          <span>PEAK-NORMALIZED PHONE VIEW</span>
+          <span id="waveform-status" aria-live="polite">Awaiting synthesis</span>
+        </div>
+        <p class="role-note">This phone or Mac is only the keyboard, display, and speaker. Phonemization and speech inference run on the ESP32 with no upstream connection.</p>
       </section>
 
       <section class="panel telemetry" aria-labelledby="telemetry-title">
@@ -326,14 +408,11 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         <div class="metric-group">
           <h3>Model</h3>
           <dl>
-            <dt>Parameters</dt><dd id="parameters" class="pending">Loading</dd>
-            <dt>Front blob</dt><dd id="front-bytes" class="pending">Loading</dd>
-            <dt>Front SHA-256</dt><dd id="front-sha" class="pending">Loading</dd>
-            <dt>Decoder blob</dt><dd id="model-bytes" class="pending">Loading</dd>
-            <dt>Decoder SHA-256</dt><dd id="model-sha" class="pending">Loading</dd>
+            <dt>Voice</dt><dd id="model-name" class="pending">Loading</dd>
             <dt>Firmware</dt><dd id="firmware" class="pending">Loading</dd>
             <dt>Execution paths</dt><dd id="paths" class="pending">Loading</dd>
           </dl>
+          <dl id="artifacts"></dl>
         </div>
 
         <div class="metric-group">
@@ -346,6 +425,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
             <dt>Synthesis wall time</dt><dd id="wall" class="pending">Not run</dd>
             <dt>Real-time factor</dt><dd id="rtf" class="pending">Not run</dd>
             <dt>Arena peak</dt><dd id="arena" class="pending">Not run</dd>
+            <dt>PSRAM workspace</dt><dd id="workspace" class="pending">Not run</dd>
+            <dt>Internal weight cache</dt><dd id="cache" class="pending">Not run</dd>
             <dt>PCM CRC32</dt><dd id="crc" class="pending">Not run</dd>
           </dl>
         </div>
@@ -356,10 +437,21 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
   <script>
     const byId = id => document.getElementById(id);
     const phrase = byId('phrase');
+    const mode = byId('mode');
+    const speechText = byId('speech-text');
+    const textCount = byId('text-count');
     const button = byId('synthesize');
     const audio = byId('audio');
     const error = byId('error');
+    const waveform = byId('waveform');
+    const waveformFrame = byId('waveform-frame');
+    const waveformPlayhead = byId('waveform-playhead');
+    const waveformStatus = byId('waveform-status');
     let audioUrl = null;
+    let waveformPeaks = null;
+    let playheadFrame = null;
+    let catalog = null;
+    let busy = false;
 
     const formatBytes = value => Number(value).toLocaleString() + ' B';
     const setText = (id, value) => {
@@ -389,26 +481,165 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       error.textContent = '';
     }
 
+    function parsePcm16Wav(buffer) {
+      const view = new DataView(buffer);
+      const text = offset => String.fromCharCode(
+        view.getUint8(offset), view.getUint8(offset + 1),
+        view.getUint8(offset + 2), view.getUint8(offset + 3));
+      if (view.byteLength < 44 || text(0) !== 'RIFF' || text(8) !== 'WAVE') {
+        throw new Error('Device returned an invalid WAV header');
+      }
+      let format = null;
+      let dataOffset = -1;
+      let dataBytes = 0;
+      for (let offset = 12; offset + 8 <= view.byteLength;) {
+        const chunk = text(offset);
+        const size = view.getUint32(offset + 4, true);
+        const body = offset + 8;
+        if (body + size > view.byteLength) throw new Error('Device returned a truncated WAV');
+        if (chunk === 'fmt ' && size >= 16) {
+          format = {
+            encoding: view.getUint16(body, true),
+            channels: view.getUint16(body + 2, true),
+            sampleRate: view.getUint32(body + 4, true),
+            bits: view.getUint16(body + 14, true),
+          };
+        } else if (chunk === 'data') {
+          dataOffset = body;
+          dataBytes = size;
+          break;
+        }
+        offset = body + size + (size & 1);
+      }
+      if (!format || format.encoding !== 1 || format.channels !== 1 ||
+          format.sampleRate === 0 || format.bits !== 16 ||
+          dataOffset < 0 || dataBytes === 0 || (dataBytes & 1)) {
+        throw new Error('Device WAV is not mono PCM16');
+      }
+      const samples = new Int16Array(dataBytes / 2);
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = view.getInt16(dataOffset + i * 2, true);
+      }
+      return {samples, sampleRate: format.sampleRate, pcm: new Uint8Array(buffer, dataOffset, dataBytes)};
+    }
+
+    function summarizeWaveform(samples, bins = 240) {
+      const peaks = new Float32Array(Math.min(bins, samples.length));
+      let maximum = 1;
+      for (let i = 0; i < peaks.length; i++) {
+        const start = Math.floor(i * samples.length / peaks.length);
+        const end = Math.max(start + 1, Math.floor((i + 1) * samples.length / peaks.length));
+        let peak = 0;
+        for (let j = start; j < end; j++) peak = Math.max(peak, Math.abs(samples[j]));
+        peaks[i] = peak;
+        maximum = Math.max(maximum, peak);
+      }
+      for (let i = 0; i < peaks.length; i++) peaks[i] /= maximum;
+      return peaks;
+    }
+
+    function drawWaveform() {
+      const width = Math.max(1, Math.round(waveform.getBoundingClientRect().width));
+      const height = 96;
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      waveform.width = Math.round(width * scale);
+      waveform.height = Math.round(height * scale);
+      const context = waveform.getContext('2d');
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      const styles = getComputedStyle(document.documentElement);
+      context.fillStyle = styles.getPropertyValue('--surface-2');
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = styles.getPropertyValue(waveformPeaks ? '--accent' : '--line');
+      context.lineWidth = 1;
+      context.beginPath();
+      if (!waveformPeaks) {
+        context.moveTo(14, height / 2);
+        context.lineTo(width - 14, height / 2);
+      } else {
+        const usable = width - 28;
+        for (let i = 0; i < waveformPeaks.length; i++) {
+          const x = 14 + (i + .5) * usable / waveformPeaks.length;
+          const half = Math.max(1, waveformPeaks[i] * (height / 2 - 13));
+          context.moveTo(x, height / 2 - half);
+          context.lineTo(x, height / 2 + half);
+        }
+      }
+      context.stroke();
+    }
+
+    async function renderWaveform(blob, metrics) {
+      const {samples, sampleRate, pcm} = parsePcm16Wav(await blob.arrayBuffer());
+      if (sampleRate !== Number(metrics.sample_rate)) {
+        throw new Error('Device WAV and telemetry sample rates differ');
+      }
+      if (samples.length !== Number(metrics.samples)) {
+        throw new Error('Device WAV and telemetry sample counts differ');
+      }
+      let crc = 0xffffffff;
+      for (const byte of pcm) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+      }
+      if (((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0') !== metrics.pcm_crc32) {
+        throw new Error('Device WAV and telemetry checksums differ');
+      }
+      waveformPeaks = summarizeWaveform(samples);
+      waveformFrame.dataset.ready = '';
+      waveformStatus.textContent = samples.length.toLocaleString() + ' samples';
+      waveform.setAttribute('aria-label', 'Peak-normalized waveform of the latest returned PCM16 WAV, ' + samples.length.toLocaleString() + ' samples.');
+      drawWaveform();
+    }
+
+    function updatePlayhead() {
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const progress = duration > 0 ? Math.min(1, audio.currentTime / duration) : 0;
+      waveformPlayhead.style.left = (progress * 100).toFixed(2) + '%';
+      if (!audio.paused && !audio.ended) playheadFrame = requestAnimationFrame(updatePlayhead);
+    }
+
     function renderCatalog(data) {
+      catalog = data;
+      setText('firmware', data.firmware_commit);
+      selectMode();
+    }
+
+    function renderModel(model) {
+      setText('model-name', model.name);
+      setText('paths', model.kernel_path + (model.simd ? ' · SIMD' : '') + (model.dual_core ? ' · dual core' : ' · single core'));
+      const artifacts = byId('artifacts');
+      artifacts.replaceChildren();
+      for (const artifact of model.artifacts) {
+        const label = document.createElement('dt');
+        label.textContent = artifact.name;
+        const value = document.createElement('dd');
+        value.textContent = formatBytes(artifact.bytes) + ' · SHA-256 ' + artifact.sha256;
+        artifacts.append(label, value);
+      }
+    }
+
+    function selectMode() {
+      if (!catalog || busy) return;
+      const legacy = mode.value === 'legacy';
+      const presets = legacy ? catalog.phrases : catalog.hq_phrases;
       phrase.replaceChildren();
-      for (const item of data.phrases) {
+      for (const [index, item] of presets.entries()) {
         const option = document.createElement('option');
-        option.value = item.id;
+        option.value = legacy ? item.id : index;
         option.textContent = item.text;
         phrase.appendChild(option);
       }
-      phrase.disabled = data.phrases.length === 0;
-      button.disabled = data.phrases.length === 0;
-      setText('parameters', data.model_parameters);
-      setText('front-bytes', formatBytes(data.front_bytes));
-      setText('front-sha', data.front_sha256);
-      setText('model-bytes', formatBytes(data.model_bytes));
-      setText('model-sha', data.model_sha256);
-      setText('firmware', data.firmware_commit);
-      setText('paths', 'scalar fallback + SIMD + dual core');
+      speechText.value = presets.length ? presets[0].text : '';
+      speechText.readOnly = legacy;
+      byId('mode-guidance').textContent = legacy
+        ? 'Eight fixed phrases with verified legacy IDs and durations.'
+        : 'HQ supports short text, up to 1.84 seconds of generated audio. Start with Hello.';
+      byId('text-hint').textContent = legacy ? 'Fixed preset text' : 'Printable English ASCII; shorter inputs work best.';
+      renderModel(catalog.models[mode.value]);
+      updateTextState();
     }
 
     function renderMetrics(data) {
+      renderModel(data.model);
       byId('run-label').textContent = 'Run ' + data.run_id + ': ' + data.phrase;
       setText('internal', formatBytes(data.internal_free_before) + ' before, ' + formatBytes(data.internal_free_after) + ' after');
       setText('psram', formatBytes(data.psram_free_before) + ' before, ' + formatBytes(data.psram_free_after) + ' after');
@@ -417,6 +648,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       setText('wall', (data.elapsed_us / 1000).toFixed(1) + ' ms');
       setText('rtf', Number(data.rtf).toFixed(3));
       setText('arena', formatBytes(data.arena_peak) + ' of ' + formatBytes(data.arena_bytes));
+      setText('workspace', formatBytes(data.workspace_bytes));
+      setText('cache', formatBytes(data.internal_cache_bytes));
       setText('crc', data.pcm_crc32);
     }
 
@@ -429,14 +662,53 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       }
     }
 
+    function updateTextState() {
+      const length = speechText.value.length;
+      textCount.textContent = length + ' / 96';
+      mode.disabled = busy || !catalog;
+      phrase.disabled = busy || !catalog || phrase.options.length === 0;
+      speechText.disabled = busy || !catalog;
+      button.disabled = busy || !catalog || length > 96 || speechText.value.trim().length === 0;
+    }
+
+    mode.addEventListener('change', selectMode);
+
+    phrase.addEventListener('change', () => {
+      speechText.value = phrase.options[phrase.selectedIndex].textContent;
+      updateTextState();
+      speechText.focus();
+    });
+
+    speechText.addEventListener('input', updateTextState);
+
     button.addEventListener('click', async () => {
+      if (busy || !catalog) return;
       clearError();
-      button.disabled = true;
+      const text = speechText.value.trim();
+      if (!text) {
+        showError('Enter text before synthesizing.');
+        speechText.focus();
+        return;
+      }
+      if (text.length > 96 || !/^[\x20-\x7e]+$/.test(text)) {
+        showError('Use printable English ASCII characters only.');
+        speechText.focus();
+        return;
+      }
+      const selectedMode = mode.value;
+      const phraseId = phrase.value;
+      busy = true;
+      updateTextState();
       setState(0);
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       setState(1);
       try {
-        const response = await fetch('/api/speak?id=' + encodeURIComponent(phrase.value), {cache: 'no-store'});
+        const response = await fetch(selectedMode === 'legacy' ? '/api/speak?id=' + encodeURIComponent(phraseId) : '/api/speak-text', selectedMode === 'legacy' ? {cache: 'no-store'} : {
+          method: 'POST',
+          headers: {'Content-Type': 'text/plain; charset=us-ascii'},
+          body: text,
+          cache: 'no-store',
+        });
         if (!response.ok) throw new Error(await readError(response));
         const run = response.headers.get('X-SNT-Run');
         if (!run) throw new Error('Device response did not include a run identifier');
@@ -445,6 +717,10 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         const metricsResponse = await fetch('/api/metrics?run=' + encodeURIComponent(run), {cache: 'no-store'});
         if (!metricsResponse.ok) throw new Error(await readError(metricsResponse));
         const metrics = await metricsResponse.json();
+        if (String(metrics.run_id) !== run || metrics.model.id !== selectedMode) {
+          throw new Error('Device returned telemetry for a different run or voice');
+        }
+        await renderWaveform(blob, metrics);
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         audioUrl = URL.createObjectURL(blob);
         audio.src = audioUrl;
@@ -455,7 +731,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         resetState();
         showError(reason && reason.message ? reason.message : 'Synthesis failed');
       } finally {
-        button.disabled = false;
+        busy = false;
+        updateTextState();
       }
     });
 
@@ -463,6 +740,15 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       .then(response => response.ok ? response.json() : Promise.reject(new Error('Phrase catalog unavailable')))
       .then(renderCatalog)
       .catch(reason => showError(reason.message));
+
+    audio.addEventListener('play', () => {
+      if (playheadFrame) cancelAnimationFrame(playheadFrame);
+      updatePlayhead();
+    });
+    audio.addEventListener('pause', updatePlayhead);
+    audio.addEventListener('seeked', updatePlayhead);
+    window.addEventListener('resize', drawWaveform);
+    requestAnimationFrame(drawWaveform);
   </script>
 </body>
 </html>

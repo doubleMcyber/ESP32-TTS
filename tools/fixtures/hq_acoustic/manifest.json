@@ -1,0 +1,39 @@
+{
+  "channels": 20,
+  "checkpoint_sha256": "dd3c1b255a9e1d207bdb13e4546d4605d2e1d0e4adc485dbb194e6ba6e69aba0",
+  "durations": [
+    19,
+    2,
+    3,
+    2,
+    5,
+    16,
+    9,
+    1
+  ],
+  "files": {
+    "durations": {
+      "bytes": 32,
+      "sha256": "8e6d355d3a1dacad77427c09ca26a46ba6be3caf94c1457d72d383ce1527902d"
+    },
+    "features": {
+      "bytes": 11360,
+      "sha256": "6595c2133a9e2825cd319720c263efe3961cb03c310ed97e00de369228780193"
+    },
+    "ids": {
+      "bytes": 32,
+      "sha256": "2a606d5913632c1632924d9bf0f91e6b2b3ca753273d21b6fe751248e1c67054"
+    }
+  },
+  "frames": 142,
+  "ids": [
+    0,
+    50,
+    83,
+    54,
+    156,
+    31,
+    4,
+    0
+  ]
+}

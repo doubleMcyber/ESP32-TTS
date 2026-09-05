@@ -9,8 +9,8 @@ web
 ## Users
 
 The primary user is an engineer or evaluator operating a live ESP32-S3 neural
-speech demonstration from a nearby phone or Mac. They select a supported
-phrase, start synthesis, hear the returned WAV, and inspect measured device
+speech demonstration from a nearby phone or Mac. They type bounded English
+text or start from a proven phrase, hear the returned WAV, and inspect measured device
 telemetry.
 
 ## Product Purpose
@@ -28,8 +28,9 @@ synthesis.
 ## Operating Context
 
 The ESP32 creates its own Wi-Fi access point. A phone or Mac connects directly,
-opens the board's local page, selects one of at least eight constrained phrases,
-and plays a 22.05 kHz mono PCM16 WAV synthesized for that request.
+opens the board's local page, enters printable ASCII text of at most 96 bytes,
+and plays a mono PCM16 WAV synthesized for that request: 16 kHz in HQ text
+mode or 22.05 kHz for a legacy preset.
 
 ## Capabilities and Constraints
 
@@ -37,7 +38,9 @@ and plays a 22.05 kHz mono PCM16 WAV synthesized for that request.
   40 MHz.
 - The interface must have no external fonts, scripts, CDNs, analytics, or
   network requests.
-- Supported text comes from an explicit on-device phrase-to-Piper-ID table.
+- A pinned eSpeak-ng en-US frontend converts HQ text to Kokoro IDs on the
+  ESP32. HQ output is limited to 184 frames (1.84 seconds); `Hello.` is its
+  qualified preset. The eight legacy presets retain their fixed Piper IDs.
 - The device must reject unsupported or overlong inputs before inference.
 - The existing native-USB serial neural-WAV checkpoint remains available.
 - No cloud, browser TTS, browser WASM inference, prerecorded audio, or

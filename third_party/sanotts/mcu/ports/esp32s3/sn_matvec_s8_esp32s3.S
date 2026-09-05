@@ -99,3 +99,33 @@ sn_matvec_s8_g:
     bnez    a5, .Lg_row
     retw.n
     .size   sn_matvec_s8_g, . - sn_matvec_s8_g
+
+// ============================================================
+// sn_matvec_s8_f32_g: generic matvec with fused per-row dequantization.
+// a2: act, a3: w, a4: scale, a5: float out, a6: rows, a7: chunks
+// ============================================================
+    .type   sn_matvec_s8_f32_g, @function
+    .align  4
+    .global sn_matvec_s8_f32_g
+sn_matvec_s8_f32_g:
+    entry   a1, 32
+    ee.vld.128.ip   q7, a3, 16
+.Lfg_row:
+    mov     a8, a2
+    ee.zero.accx
+    loopgtz a7, .Lfg_inner_end
+    ee.vld.128.ip   q6, a8, 16
+    ee.vmulas.s8.accx.ld.ip  q7, a3, 16, q6, q7
+.Lfg_inner_end:
+    nop
+    rur.accx_0 a9
+    lsi     f1, a4, 0
+    float.s f0, a9, 0
+    mul.s   f0, f0, f1
+    ssi     f0, a5, 0
+    addi    a4, a4, 4
+    addi    a5, a5, 4
+    addi    a6, a6, -1
+    bnez    a6, .Lfg_row
+    retw.n
+    .size   sn_matvec_s8_f32_g, . - sn_matvec_s8_f32_g

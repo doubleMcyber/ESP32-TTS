@@ -778,6 +778,16 @@ static void fft_inv(float *re, float *im, int n) {
 int snt_synthesize(const snt_config *cfg,
                    const int32_t *phoneme_ids, int n_ids,
                    snt_pcm_cb cb, void *user, snt_stats *stats_out) {
+    if (stats_out) memset(stats_out, 0, sizeof(*stats_out));
+    if (!cfg || !cfg->front_blob || !cfg->dec_blob || !cfg->arena ||
+        !phoneme_ids || n_ids <= 0 || n_ids > FRONT_DUR_MAX_TOKENS ||
+        cfg->max_frames < 0) {
+        return SNT_ERR_INVALID_INPUT;
+    }
+    for (int i = 0; i < n_ids; i++)
+        if (phoneme_ids[i] < 0 || phoneme_ids[i] >= FRONT_AC_VOCAB)
+            return SNT_ERR_INVALID_INPUT;
+
     SnScratch *S = SCR();
     g_front = (const unsigned char *)cfg->front_blob;
     g_dec = (const unsigned char *)cfg->dec_blob;
@@ -841,8 +851,7 @@ int snt_synthesize(const snt_config *cfg,
                  dc1, FF(dur_off[b][4]), FF(dur_off[b][5]), FRONT_DUR_B0_C1_N16,
                  *FF(dur_off[b][6]), dh, dtmp, H, n_tokens, FRONT_DUR_KERNEL);
     }
-    static int durs[1024];
-    if (n_tokens > 1024) { printf("too many tokens\n"); return 1; }
+    static int durs[FRONT_DUR_MAX_TOKENS];
     {
 
         const float *os = FF(FOFF_DUR_OUT_SCALE);
@@ -863,6 +872,17 @@ int snt_synthesize(const snt_config *cfg,
         for (int t = 0; t < n_tokens; t++) durs[t] = cfg->dur_override[t];
     int T = 0;
     for (int t = 0; t < n_tokens; t++) T += durs[t];
+    if (cfg->max_frames > 0 && T > cfg->max_frames) {
+        if (stats_out) {
+            stats_out->frames = T;
+            stats_out->elapsed_us = NOW_US() - t_start;
+            stats_out->arena_peak = g_arena_peak;
+        }
+#ifdef SNT_PROF
+        for (int i = 0; i < 8; i++) g_prof[i] = 0;
+#endif
+        return SNT_ERR_FRAME_LIMIT;
+    }
 
     /* ---------- acoustic ---------- */
     int AH = FRONT_AC_HIDDEN;
@@ -1313,5 +1333,5 @@ int snt_synthesize(const snt_config *cfg,
     g_ola_us = g_emit_us = 0;
 #endif
     (void)t_front;
-    return aborted ? 1 : 0;
+    return aborted ? SNT_ERR_FAILED : SNT_OK;
 }

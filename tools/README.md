@@ -1,4 +1,29 @@
-# Serial capture
+# Validation and serial capture
+
+Run the repeatable host suite from a clean checkout with Python 3, a C compiler
+with AddressSanitizer/UndefinedBehaviorSanitizer, Node.js, and the dependencies
+in `tools/requirements.txt`:
+
+```bash
+python3 tools/validate.py
+```
+
+It verifies artifact hashes, legacy audio and all eight presets, serial
+framing self-tests, acoustic bounds and both math modes, exact vocoder output,
+cache equivalence, concurrent production eSpeak conversion, HTTP ownership,
+serial input bounds, and browser request behavior. Temporary binaries and
+renders stay outside the checkout. The unchanged LUT comparison remains an
+explicit `NUMERICAL FAIL`; its documented perceptual acceptance is separate.
+Missing optional upstream targets are named as unavailable, not passed.
+
+Host checks cannot establish device memory stability, scheduling, or audio
+quality. After flashing, capture all eight legacy presets and HQ `Hello.`,
+check 16 kHz / 142 frames / 22,720 samples for HQ, verify CRC and repeat-run
+memory recovery, and exercise simultaneous HTTP/serial use. Use a phone on the
+device AP to verify a second request receives 409 promptly while synthesis
+continues. Test disconnect/retry and unchanged legacy playback. The HQ serial
+command is `H <16-hex-nonce> Hello.` followed by a newline; the legacy capture
+wrappers below validate the S protocol, not HQ.
 
 Install the sole host dependency and capture the complete fixed-phrase demo:
 

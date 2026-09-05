@@ -1,0 +1,36 @@
+{
+  "architecture": {
+    "preset": "device",
+    "ranks": {
+      "fwc": 64,
+      "fwc_gate.gate": 32,
+      "gru1.input": 96,
+      "gru1.recurrent": 32,
+      "gru1_gate.gate": 16,
+      "gru2.input": 48,
+      "gru2.recurrent": 24,
+      "gru2_gate.gate": 16,
+      "gru3.input": 32,
+      "gru3.recurrent": 24,
+      "gru3_gate.gate": 16,
+      "skip": 64,
+      "skip_gate.gate": 16
+    }
+  },
+  "audio": {
+    "bytes": 90880,
+    "sha256": "daada6e64bf84f3f64ef8172287da6ad14940e99b75cc1c094695d61191a3214"
+  },
+  "feature_frames": 142,
+  "inputs": {
+    "features": {
+      "path": "tools/fixtures/hq_acoustic/features.f32",
+      "sha256": "6595c2133a9e2825cd319720c263efe3961cb03c310ed97e00de369228780193"
+    },
+    "qdq_checkpoint": {
+      "path": "runs/model-direct-20260828-kokoro-heart/deployment/width64-lowrank-row-q8-v1/vocoder/qdq.pt",
+      "sha256": "9f1a14ac43e5884613521bc2d1e07fdd8b63d426d300ce49519f7d945455d76c"
+    }
+  },
+  "samples": 22720
+}

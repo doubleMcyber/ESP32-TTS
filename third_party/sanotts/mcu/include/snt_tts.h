@@ -22,7 +22,15 @@ typedef struct {
     const int32_t *dur_override; /* NULL in production; golden tests pass
                                     reference durations for frame-exact
                                     comparison against the float model  */
+    int max_frames;         /* 0 for unlimited; reject before acoustic alloc */
 } snt_config;
+
+typedef enum {
+    SNT_OK = 0,
+    SNT_ERR_FAILED = 1,
+    SNT_ERR_FRAME_LIMIT = 2,
+    SNT_ERR_INVALID_INPUT = 3,
+} snt_result_t;
 
 typedef struct {
     int frames;              /* latent frames synthesized                */
@@ -32,7 +40,7 @@ typedef struct {
 } snt_stats;
 
 /* Synthesize one utterance from Piper phoneme IDs. Blocking; emits PCM
- * through cb as frames complete. Returns 0 on success. */
+ * through cb as frames complete. Returns SNT_OK on success. */
 int snt_synthesize(const snt_config *cfg,
                    const int32_t *phoneme_ids, int n_ids,
                    snt_pcm_cb cb, void *user, snt_stats *stats_out);

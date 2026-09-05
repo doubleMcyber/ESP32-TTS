@@ -1,0 +1,39 @@
+{
+  "status": "desktop prototype; not integrated into firmware",
+  "voice": "full Kristin 1.40M",
+  "quantization": "decoder W8/A12; float frontend",
+  "calibration": {
+    "corpus": "upstream en_US-eval128",
+    "rows": 128,
+    "latent_frames": 67525
+  },
+  "decoder": {
+    "float_bytes": 4003988,
+    "q8_meta_bytes": 12468,
+    "q8_weight_bytes": 999480,
+    "compressed_fraction": 0.252735
+  },
+  "waveform_correlation_to_float": {
+    "marlon": 0.999591998168,
+    "rural": 0.999744088730,
+    "holdout_rows": 13,
+    "holdout_rows_over_device_input_cap_skipped": 11,
+    "holdout_passed_above_0_99": 13,
+    "holdout_mean": 0.999646719,
+    "holdout_worst": 0.999549044,
+    "holdout_max_abs_error": 0.0248780
+  },
+  "chunking": {
+    "test_phrase_frames": 183,
+    "core_frames": 8,
+    "context_frames_each_side_for_bit_exact_float_output": 11,
+    "whole_float_decoder_arena_bytes": 17989632,
+    "note": "The existing q8 arena remains too large; firmware needs chunking plus scratch-lifetime reuse."
+  },
+  "sha256": {
+    "front_f32.bin": "b1b099ae95e9e30c04559023dd92027780ef937179d317e974beaf17526beab6",
+    "dec_f32.bin": "87e061c82b467cd2c6729d292298614189e45dc7a3c2777c0aa30ecf812242a3",
+    "meta_q8.bin": "a610867606df2a0f47834c24fa25c06011d6d3d9a190cf21e8ae38d7ed2d9914",
+    "weights_q8.bin": "9081a9a92c6ad7216530ecdc0bef87e30cc797f1e1481f7b9da95a395779c997"
+  }
+}

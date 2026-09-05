@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "sanotts_en_us_r7": {
+      "origin": "sanoTTS voices-v1 Kristin 745k int8 MCU release",
+      "record": "third_party/sanotts/UPSTREAM.md",
+      "upstream_commit": "27c912252befc9230ddbba43f49f7b3374bc0436"
+    },
+    "kristin_q8": {
+      "origin": "full Kristin 1.40M decoder W8/A12 prototype with float frontend",
+      "record": "main/model/provenance/kristin_export.json",
+      "source_dir": "runs/model-ab-20260827/q8-prototype"
+    },
+    "hq_width64_lowrank_row_q8_v1": {
+      "origin": "accepted width-64 direct Heart acoustic and low-rank FARGAN row-q8-v1 export",
+      "record": "main/model/provenance/hq_export.json",
+      "source_dir": "runs/model-direct-20260828-kokoro-heart/deployment/width64-lowrank-row-q8-v1"
+    },
+    "hq_tanh_lut": {
+      "generator": "scripts/export_hq_tanh_lut.py",
+      "origin": "8193 little-endian float32 tanh samples over [-8, 8]"
+    },
+    "espeak_en_us_spiffs": {
+      "origin": "minimal en-US subset derived from piper-tts bundled espeak-ng-data",
+      "record": "spiffs/README.md"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "third_party/sanotts/mcu/test/fixtures/en_us_r7/front_q8.bin",
+      "kind": "embedded_model",
+      "bytes": 280288,
+      "sha256": "921b1aea12a3c982ed0aacac2c3c13f2f627797f24203b6bd542c70a7a8964a8",
+      "provenance": "sanotts_en_us_r7"
+    },
+    {
+      "path": "third_party/sanotts/mcu/test/fixtures/en_us_r7/model_q8.bin",
+      "kind": "embedded_model",
+      "bytes": 399544,
+      "sha256": "e81c2c35572c58b9e94c218866d04acacb316441875ce82cea68bf87c58a7417",
+      "provenance": "sanotts_en_us_r7"
+    },
+    {
+      "path": "main/model/kristin_q8/front_f32.bin",
+      "kind": "embedded_model",
+      "bytes": 1581712,
+      "sha256": "b1b099ae95e9e30c04559023dd92027780ef937179d317e974beaf17526beab6",
+      "provenance": "kristin_q8"
+    },
+    {
+      "path": "main/model/kristin_q8/meta_q8.bin",
+      "kind": "embedded_model",
+      "bytes": 12468,
+      "sha256": "a610867606df2a0f47834c24fa25c06011d6d3d9a190cf21e8ae38d7ed2d9914",
+      "provenance": "kristin_q8"
+    },
+    {
+      "path": "main/model/kristin_q8/weights_q8.bin",
+      "kind": "embedded_model",
+      "bytes": 999480,
+      "sha256": "9081a9a92c6ad7216530ecdc0bef87e30cc797f1e1481f7b9da95a395779c997",
+      "provenance": "kristin_q8"
+    },
+    {
+      "path": "main/model/hq/acoustic/weights_q8.bin",
+      "kind": "embedded_model",
+      "bytes": 773216,
+      "sha256": "4b73de12691313359aa3099c203f708f8e643dd676b82a66ed36ca7a2a72b734",
+      "provenance": "hq_width64_lowrank_row_q8_v1"
+    },
+    {
+      "path": "main/model/hq/acoustic/params_f32.bin",
+      "kind": "embedded_model",
+      "bytes": 20920,
+      "sha256": "54c7518f042db2b1c86473623781afe83b77478dfbca6eb7e9d0092b9b891aff",
+      "provenance": "hq_width64_lowrank_row_q8_v1"
+    },
+    {
+      "path": "main/model/hq/vocoder/weights_q8.bin",
+      "kind": "embedded_model",
+      "bytes": 365664,
+      "sha256": "34d00b2e88259098928402e28edfd1b0828352227db0504ef1451d0ee7a06496",
+      "provenance": "hq_width64_lowrank_row_q8_v1"
+    },
+    {
+      "path": "main/model/hq/vocoder/params_f32.bin",
+      "kind": "embedded_model",
+      "bytes": 19272,
+      "sha256": "b65d2e22db029765821bfc73e65afcbcce425cb94fcfae99b82b1de191a4ba25",
+      "provenance": "hq_width64_lowrank_row_q8_v1"
+    },
+    {
+      "path": "main/model/hq_tanh_lut_f32.bin",
+      "kind": "lookup_table",
+      "bytes": 32772,
+      "sha256": "33771f6c08c84f7b67185fce17c3848ab140b10f04c316c6983a3bba5944a5ac",
+      "provenance": "hq_tanh_lut"
+    },
+    {
+      "path": "spiffs/COPYING",
+      "kind": "spiffs_data",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/COPYING.UCD",
+      "kind": "spiffs_data",
+      "bytes": 2788,
+      "sha256": "be029c50df83105a810e391778b6edcb522d6cb4b4e142332aca54437a499bf7",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/README.md",
+      "kind": "spiffs_data",
+      "bytes": 904,
+      "sha256": "e5bddb07911eeb3fa6a047e7710256435f9ff102e5af7caf7eda6a9e3a1d264a",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/en_dict",
+      "kind": "spiffs_data",
+      "bytes": 168220,
+      "sha256": "3dc23bfa97e21d150d8f3d7b00923e77d8b736fcd6bf2412aedd3dfe3f713a28",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/intonations",
+      "kind": "spiffs_data",
+      "bytes": 2312,
+      "sha256": "031a105bf6bb2ebcd73a2c579ccfb42469b27266db0078af65ae298fd3588b21",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en",
+      "kind": "spiffs_data",
+      "bytes": 148,
+      "sha256": "4c8f40ba654a18e2e5d7837f55db5df294eba3a731cd861d421ea52516c16677",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-029",
+      "kind": "spiffs_data",
+      "bytes": 355,
+      "sha256": "d450cc687501aa1c68466958373f2b3acea7eb7b4be0c4f5d04b02ccaed72b95",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-GB-scotland",
+      "kind": "spiffs_data",
+      "bytes": 312,
+      "sha256": "adbd70bed8594f2ed878121f49a4bd49a41a6564cd1102fc749f92c72c434617",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-GB-x-gbclan",
+      "kind": "spiffs_data",
+      "bytes": 252,
+      "sha256": "3d3caf12aa3abeb3e13836dee250e98acff3cd7f08d252559332a6d91bf500c5",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-GB-x-gbcwmd",
+      "kind": "spiffs_data",
+      "bytes": 200,
+      "sha256": "99136e9688eef0ba1ff874f366ee8dff7090e58bd424aa93d22ee2775f16b8c4",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-GB-x-rp",
+      "kind": "spiffs_data",
+      "bytes": 264,
+      "sha256": "a305a95506b5deef64faf93428690ddfd14da5f3c3f6a23dd0353ccc563e538a",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-Shaw",
+      "kind": "spiffs_data",
+      "bytes": 124,
+      "sha256": "11b887abe5b3fa11c2bb760fcf545bdbbd053666869f18c67e6ea9f10facec44",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-US",
+      "kind": "spiffs_data",
+      "bytes": 272,
+      "sha256": "4c5f247313a4206d2d5b2b411b973a007b0617f0633add363a74717aba8d421c",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/lang/gmw/en-US-nyc",
+      "kind": "spiffs_data",
+      "bytes": 285,
+      "sha256": "62b13f9a239fee09b8ddc230a171ebdcd0cd2f14c4b198ebe0b6f9682ba2f372",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/phondata",
+      "kind": "spiffs_data",
+      "bytes": 4096,
+      "sha256": "fe985d7ed428c3b4f187a5b90c016409259dcea5f35614ff2903e2f9cdb1eeb6",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/phonindex",
+      "kind": "spiffs_data",
+      "bytes": 44904,
+      "sha256": "ddaddb27c8f60d788631f219303fdedc894eed5d0499a6f93187e863a11af423",
+      "provenance": "espeak_en_us_spiffs"
+    },
+    {
+      "path": "spiffs/phontab",
+      "kind": "spiffs_data",
+      "bytes": 59520,
+      "sha256": "d15c42e99a6f792775c281173bbc82c86b490c2d4a939215a1d526768c1db8ce",
+      "provenance": "espeak_en_us_spiffs"
+    }
+  ]
+}

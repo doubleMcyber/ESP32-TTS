@@ -1,15 +1,19 @@
 # ESP32-S3 offline neural speech
 
-This repository runs Ampixa sanoTTS's neural duration, acoustic, and int8
-iSTFT waveform-decoder pipeline on an ESP32-S3 DevKitC-1 N8R2. The board
-creates a local Wi-Fi access point, synthesizes one of eight constrained
-on-device phrases, and streams a newly generated 22.05 kHz mono PCM16 WAV to a
-phone browser. The phone supplies only the selector, display, and speaker.
+This repository runs neural speech synthesis on an ESP32-S3 DevKitC-1 N8R2.
+The board creates a local Wi-Fi access point and returns a freshly generated
+mono PCM16 WAV. HQ mode uses an on-device eSpeak-ng English frontend,
+width-64 acoustic model, and FARGAN vocoder at 16 kHz. Legacy mode preserves
+eight fixed sanoTTS phrases at 22.05 kHz. The browser supplies the controls,
+display, and speaker.
 
 Runtime operation uses no cloud service, browser speech synthesis, browser
 WASM inference, prerecorded sentence, or upstream internet connection. This
-is constrained neural TTS, not arbitrary text input or a complete assistant.
-The current voice is intelligible but raspy and may fade at phrase ends.
+is constrained neural TTS. HQ accepts up to 96 printable ASCII bytes, 80 IDs,
+and 184 generated frames (1.84 seconds). `Hello.` is the qualified HQ preset;
+longer text can exceed the frame limit even within the byte limit. The eight
+legacy presets use their original IDs and durations. HQ remains slower than
+real time; prior device measurements are recorded in `NOTES.md`.
 
 ## Exact target
 
@@ -31,12 +35,17 @@ Activate the pinned local ESP-IDF installation used during bring-up:
 export IDF_TOOLS_PATH="$PWD/.tools/espressif"
 source .tools/esp-idf-v6.0.2/export.sh
 idf.py reconfigure build
-idf.py -p /dev/cu.usbmodem1101 flash
+idf.py -p PORT flash
 ```
 
 For a fresh environment, install ESP-IDF 6.0.2 first. The component manifest
 and `dependencies.lock` pin ESP-NN 1.2.7. The custom `partitions.csv` contains
-one factory application partition and no OTA slots or filesystem.
+one factory application partition, an eSpeak SPIFFS data partition, and no OTA
+slots. Replace `PORT` with the connected ESP32 serial device. Release models
+live under `main/model/`; neither `runs/` nor an existing build directory is
+required. Configuration verifies artifact sizes and SHA-256 hashes against
+`main/model/manifest.json`. Experimental spectral probes are off by default;
+enable explicitly with `idf.py -DSNT_ENABLE_SPECTRAL_PROBE=ON build`.
 
 The ESP-IDF activation helper on the verified Mac prints a known
 `bool_dealloc` shutdown error after exporting a usable environment. The build
@@ -49,9 +58,7 @@ the physical board over USB:
 
 ```sh
 python3 -m pip install -r tools/requirements.txt
-make -C third_party/sanotts/mcu test
-python3 tools/capture_serial.py --self-test
-python3 tools/capture_demo.py --self-test
+python3 tools/validate.py
 python3 tools/capture_demo.py \
   --port /dev/cu.usbmodem1101 --timeout 90 --correlate
 python3 tools/capture_phrase.py 5 \
@@ -59,7 +66,7 @@ python3 tools/capture_phrase.py 5 \
 ```
 
 Accepted runs contain `audio.wav`, `metrics.json`, `firmware.json`, and the raw
-`serial.log` beneath `runs/<UTC timestamp>/`. The capture validator checks
+`serial.log` beneath `runs/<UTC timestamp>/`. The legacy validator checks
 framing, CRC, phrase and model hashes, sample count, WAV format, RMS, peak,
 clipping, and optional correlation.
 
@@ -71,13 +78,13 @@ Use a phone for the isolated AP test:
 1. Enable airplane mode, then re-enable phone Wi-Fi only.
 2. Join `ESP32-Neural-TTS` with password `neuraltts`.
 3. Open `http://192.168.4.1/`.
-4. Select a phrase and tap **Synthesize and play**.
+4. Choose HQ text (`Hello.`) or Legacy presets, then tap **Synthesize and play**.
 5. Observe the inference states, play the WAV, and inspect device telemetry.
 
 The complete two-phrase, three-cold-boot acceptance and video sequence is in
 [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
 
-## Current verified state
+## Accepted legacy release history
 
 - The protected serial baseline is commit `01dbb64`, tagged
   `serial-neural-wav-v1`, with three committed power-on cold-boot captures.
@@ -91,5 +98,6 @@ The complete two-phrase, three-cold-boot acceptance and video sequence is in
 - Tag `offline-neural-tts-demo-v1` identifies the accepted release and exact
   demonstrated firmware source.
 
-The voice remains intentionally described as intelligible but raspy; this is
-not arbitrary-text TTS or a complete voice assistant.
+These physical results describe the accepted legacy release. They do not
+validate later HQ or request-handling changes. See `NOTES.md` for the current
+implementation's checks and outstanding device acceptance.

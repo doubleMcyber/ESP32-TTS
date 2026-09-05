@@ -13,6 +13,9 @@
 extern void sn_matvec_s8_c3(const int8_t *act, const int8_t *w, int32_t *out, int rows);
 extern void sn_matvec_s8_c5(const int8_t *act, const int8_t *w, int32_t *out, int rows);
 extern void sn_matvec_s8_g(const int8_t *act, const int8_t *w, int32_t *out, int rows, int chunks);
+extern void sn_matvec_s8_f32_g(const int8_t *act, const int8_t *w,
+                               const float *scale, float *out,
+                               int rows, int chunks);
 extern int32_t esp_nn_dot_s8_aligned_esp32s3(const int8_t *a, const int8_t *b, int32_t len);
 
 int32_t snt_dot_s16s8(const int16_t *a, const int8_t *b, int len) {
@@ -56,6 +59,18 @@ void snt_matvec_s8(const int8_t *act, const int8_t *w, int32_t *out,
     }
     for (int r = 0; r < rows; r++)
         out[r] = snt_dot_s8(act, w + (long)r * len, len);
+}
+
+/* Probe-only execution shape: keep the weight stream live through the
+ * int32-to-float row dequantization instead of materializing acc32 first. */
+void snt_matvec_s8_f32(const int8_t *act, const int8_t *w,
+                       const float *scale, float *out, int rows, int len) {
+    if (snt_weights_resident(w)) {
+        sn_matvec_s8_f32_g(act, w, scale, out, rows, len >> 4);
+        return;
+    }
+    for (int r = 0; r < rows; r++)
+        out[r] = (float)snt_dot_s8(act, w + (long)r * len, len) * scale[r];
 }
 
 /* dual-core worker: MUST block while idle (busy-wait costs ~10% memory-bus

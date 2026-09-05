@@ -1,0 +1,10 @@
+[scheme:espeak_ext_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:espeak_ext_bss]
+archive: libespeak-ng.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (espeak_ext_bss)

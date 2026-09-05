@@ -1,2 +1,3 @@
 # Name, Type, SubType, Offset, Size
-factory, app,  factory, 0x10000, 0x7E0000
+factory, app,  factory, 0x10000, 0x720000
+espeak,  data, spiffs,  0x730000, 0xC0000

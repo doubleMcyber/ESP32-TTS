@@ -46,6 +46,8 @@ int snt_weights_resident(const void *p);
  * Workers MUST block while idle (busy-wait poisons the memory bus). */
 typedef void (*snt_par_fn)(int lo, int hi, void *ctx);
 void snt_par_run(snt_par_fn f, int n, void *ctx);
+/* Scratch lane owned by the calling core during snt_par_run (0 or 1). */
+int snt_scratch_id(void);
 
 /* ---- time (profiling only; may return 0) ---- */
 int64_t snt_now_us(void);

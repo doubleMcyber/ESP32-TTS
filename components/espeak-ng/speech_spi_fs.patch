@@ -1,0 +1,16 @@
+--- a/libespeak-ng/speech.c
++++ b/libespeak-ng/speech.c
+@@ -256,7 +256,13 @@
+ 	if (!allow_directory)
+ 		return 0;
+ 
+ 	snprintf(path_home, sizeof(path_home), "%s", path);
+-	return GetFileLength(path_home) == -EISDIR;
++	if (GetFileLength(path_home) == -EISDIR)
++		return 1;
++
++	/* ESP/SPIFFS: flat fs, no dir stat -- accept if a data file is readable here */
++	{ char pb[sizeof(path_home)+16]; snprintf(pb, sizeof(pb), "%s/phontab", path_home);
++	  FILE *pf = fopen(pb, "rb"); if (pf) { fclose(pf); return 1; } }
++	return 0;
+ }

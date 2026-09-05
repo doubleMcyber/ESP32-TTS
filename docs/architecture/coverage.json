@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "scope": "Firmware, model, data, build, and verification inputs discovered by scripts/arch_inventory.py; generated builds and historical run outputs are evidence, not source inputs.",
+  "claims": [
+    {
+      "node": "build-contract",
+      "paths": [
+        "CMakeLists.txt",
+        "dependencies.lock",
+        "main/CMakeLists.txt",
+        "main/idf_component.yml",
+        "partitions.csv",
+        "sdkconfig.defaults"
+      ]
+    },
+    {
+      "node": "boot-and-runtime-control",
+      "paths": [
+        "main/app.h",
+        "main/main.c",
+        "main/text_input.h"
+      ]
+    },
+    {
+      "node": "browser-and-http-wav",
+      "paths": [
+        "main/index.html",
+        "main/web.c",
+        "main/web.h"
+      ]
+    },
+    {
+      "node": "english-g2p",
+      "paths": [
+        "components/espeak-ng",
+        "main/g2p",
+        "spiffs",
+        "third_party/espeak-ng"
+      ]
+    },
+    {
+      "node": "neural-runtime-and-model",
+      "paths": [
+        "main/hq_acoustic.c",
+        "main/hq_acoustic.h",
+        "main/hq_fargan.c",
+        "main/hq_fargan.h",
+        "main/model",
+        "main/spectral_probe.c",
+        "main/spectral_probe.h",
+        "third_party/sanotts"
+      ]
+    },
+    {
+      "node": "stored-phrase-contract",
+      "paths": [
+        "demo",
+        "main/phrases.c",
+        "main/phrases.h"
+      ]
+    },
+    {
+      "node": "esp-nn-component",
+      "paths": [
+        "managed_components/espressif__esp-nn"
+      ]
+    },
+    {
+      "node": "evidence-bench",
+      "paths": [
+        ".pre-commit-config.yaml",
+        "scripts",
+        "tools"
+      ]
+    }
+  ],
+  "outside": [
+    {
+      "path": "runs/",
+      "reason": "Historical and experimental measurements; consumed as evidence but excluded from source-coverage ownership."
+    },
+    {
+      "path": "build/",
+      "reason": "Generated build products measured during this session."
+    },
+    {
+      "path": ".tools/",
+      "reason": "Pinned local ESP-IDF installation, not project source."
+    },
+    {
+      "path": "backups/",
+      "reason": "Private recoverable board image, intentionally outside the architecture tutorial."
+    },
+    {
+      "path": "README.md and project planning notes",
+      "reason": "Authored evidence and intent are cited but are not executable system inputs."
+    }
+  ]
+}

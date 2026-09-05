@@ -1,0 +1,2219 @@
+{
+  "acoustic": {
+    "layout": {
+      "alignment": 16,
+      "format": "row-q8-v1",
+      "params_f32": {
+        "bytes": 20920,
+        "sha256": "54c7518f042db2b1c86473623781afe83b77478dfbca6eb7e9d0092b9b891aff"
+      },
+      "quantization": "symmetric int8 per output row; q in [-127,127]",
+      "residency_totals": {
+        "stageable_acoustic": {
+          "f32_bytes": 20920,
+          "q8_storage_bytes": 773216,
+          "total_bytes": 794136
+        }
+      },
+      "simd_guard_bytes_per_weight_tensor": 16,
+      "tensors": [
+        {
+          "f32_bytes": 256,
+          "f32_offset": 0,
+          "kind": "f32",
+          "name": "duration_hidden.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004972875118255615,
+          "name": "duration_hidden.weight",
+          "q8_offset": 0,
+          "q8_payload_bytes": 12288,
+          "q8_storage_bytes": 12304,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0014037106884643435,
+          "row_stride": 192,
+          "row_values": 192,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 256,
+          "shape": [
+            64,
+            64,
+            3
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 512,
+          "kind": "f32",
+          "name": "duration_output.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0008822828531265259,
+          "name": "duration_output.weight",
+          "q8_offset": 12304,
+          "q8_payload_bytes": 64,
+          "q8_storage_bytes": 80,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0005073005449958146,
+          "row_stride": 64,
+          "row_values": 64,
+          "rows": 1,
+          "scale_count": 1,
+          "scale_offset": 516,
+          "shape": [
+            1,
+            64,
+            1
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.015536785125732422,
+          "name": "embedding.weight",
+          "q8_offset": 12384,
+          "q8_payload_bytes": 11392,
+          "q8_storage_bytes": 11408,
+          "residency": "stageable_acoustic",
+          "rmse": 0.005518721882253885,
+          "row_stride": 64,
+          "row_values": 64,
+          "rows": 178,
+          "scale_count": 178,
+          "scale_offset": 520,
+          "shape": [
+            178,
+            64
+          ]
+        },
+        {
+          "f32_bytes": 80,
+          "f32_offset": 1232,
+          "kind": "f32",
+          "name": "feature_output.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            20
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004092663526535034,
+          "name": "feature_output.weight",
+          "q8_offset": 23792,
+          "q8_payload_bytes": 1280,
+          "q8_storage_bytes": 1296,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0013908356195315719,
+          "row_stride": 64,
+          "row_values": 64,
+          "rows": 20,
+          "scale_count": 20,
+          "scale_offset": 1312,
+          "shape": [
+            20,
+            64,
+            1
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 1392,
+          "kind": "f32",
+          "name": "frame_blocks.0.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005552260205149651,
+          "name": "frame_blocks.0.first.weight",
+          "q8_offset": 25088,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001971026649698615,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 1648,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 1904,
+          "kind": "f32",
+          "name": "frame_blocks.0.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 1908,
+          "kind": "f32",
+          "name": "frame_blocks.0.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0051174163818359375,
+          "name": "frame_blocks.0.second.weight",
+          "q8_offset": 45584,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019683996215462685,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 2164,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 2420,
+          "kind": "f32",
+          "name": "frame_blocks.1.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.006141155958175659,
+          "name": "frame_blocks.1.first.weight",
+          "q8_offset": 66080,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0020792155992239714,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 2676,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 2932,
+          "kind": "f32",
+          "name": "frame_blocks.1.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 2936,
+          "kind": "f32",
+          "name": "frame_blocks.1.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004400074481964111,
+          "name": "frame_blocks.1.second.weight",
+          "q8_offset": 86576,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001966385170817375,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 3192,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 3448,
+          "kind": "f32",
+          "name": "frame_blocks.10.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0066992491483688354,
+          "name": "frame_blocks.10.first.weight",
+          "q8_offset": 107072,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0021247637923806906,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 3704,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 3960,
+          "kind": "f32",
+          "name": "frame_blocks.10.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 3964,
+          "kind": "f32",
+          "name": "frame_blocks.10.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.009057685732841492,
+          "name": "frame_blocks.10.second.weight",
+          "q8_offset": 127568,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0032591437920928,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 4220,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 4476,
+          "kind": "f32",
+          "name": "frame_blocks.11.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.009053073823451996,
+          "name": "frame_blocks.11.first.weight",
+          "q8_offset": 148064,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002496040426194668,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 4732,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 4988,
+          "kind": "f32",
+          "name": "frame_blocks.11.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 4992,
+          "kind": "f32",
+          "name": "frame_blocks.11.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.02131287008523941,
+          "name": "frame_blocks.11.second.weight",
+          "q8_offset": 168560,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.005097396671772003,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 5248,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 5504,
+          "kind": "f32",
+          "name": "frame_blocks.2.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004589095711708069,
+          "name": "frame_blocks.2.first.weight",
+          "q8_offset": 189056,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0020619258284568787,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 5760,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 6016,
+          "kind": "f32",
+          "name": "frame_blocks.2.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 6020,
+          "kind": "f32",
+          "name": "frame_blocks.2.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004566818475723267,
+          "name": "frame_blocks.2.second.weight",
+          "q8_offset": 209552,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002017026534304023,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 6276,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 6532,
+          "kind": "f32",
+          "name": "frame_blocks.3.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004903435707092285,
+          "name": "frame_blocks.3.first.weight",
+          "q8_offset": 230048,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019241932313889265,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 6788,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 7044,
+          "kind": "f32",
+          "name": "frame_blocks.3.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 7048,
+          "kind": "f32",
+          "name": "frame_blocks.3.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004974633455276489,
+          "name": "frame_blocks.3.second.weight",
+          "q8_offset": 250544,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0020276091527193785,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 7304,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 7560,
+          "kind": "f32",
+          "name": "frame_blocks.4.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005817636847496033,
+          "name": "frame_blocks.4.first.weight",
+          "q8_offset": 271040,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002013799734413624,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 7816,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 8072,
+          "kind": "f32",
+          "name": "frame_blocks.4.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 8076,
+          "kind": "f32",
+          "name": "frame_blocks.4.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0043909549713134766,
+          "name": "frame_blocks.4.second.weight",
+          "q8_offset": 291536,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019084496889263391,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 8332,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 8588,
+          "kind": "f32",
+          "name": "frame_blocks.5.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005130022764205933,
+          "name": "frame_blocks.5.first.weight",
+          "q8_offset": 312032,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001942340168170631,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 8844,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 9100,
+          "kind": "f32",
+          "name": "frame_blocks.5.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 9104,
+          "kind": "f32",
+          "name": "frame_blocks.5.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005646347999572754,
+          "name": "frame_blocks.5.second.weight",
+          "q8_offset": 332528,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002216367982327938,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 9360,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 9616,
+          "kind": "f32",
+          "name": "frame_blocks.6.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004511627368628979,
+          "name": "frame_blocks.6.first.weight",
+          "q8_offset": 353024,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0018576058791950345,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 9872,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 10128,
+          "kind": "f32",
+          "name": "frame_blocks.6.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 10132,
+          "kind": "f32",
+          "name": "frame_blocks.6.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.006910979747772217,
+          "name": "frame_blocks.6.second.weight",
+          "q8_offset": 373520,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0023726022336632013,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 10388,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 10644,
+          "kind": "f32",
+          "name": "frame_blocks.7.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005147157236933708,
+          "name": "frame_blocks.7.first.weight",
+          "q8_offset": 394016,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001949778525158763,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 10900,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 11156,
+          "kind": "f32",
+          "name": "frame_blocks.7.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 11160,
+          "kind": "f32",
+          "name": "frame_blocks.7.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.006245851516723633,
+          "name": "frame_blocks.7.second.weight",
+          "q8_offset": 414512,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0021990803070366383,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 11416,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 11672,
+          "kind": "f32",
+          "name": "frame_blocks.8.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004920557141304016,
+          "name": "frame_blocks.8.first.weight",
+          "q8_offset": 435008,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001609497587196529,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 11928,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 12184,
+          "kind": "f32",
+          "name": "frame_blocks.8.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 12188,
+          "kind": "f32",
+          "name": "frame_blocks.8.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.007874753326177597,
+          "name": "frame_blocks.8.second.weight",
+          "q8_offset": 455504,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002515948610380292,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 12444,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 12700,
+          "kind": "f32",
+          "name": "frame_blocks.9.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004798084497451782,
+          "name": "frame_blocks.9.first.weight",
+          "q8_offset": 476000,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0016639416571706533,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 12956,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 13212,
+          "kind": "f32",
+          "name": "frame_blocks.9.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 13216,
+          "kind": "f32",
+          "name": "frame_blocks.9.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.013024208135902882,
+          "name": "frame_blocks.9.second.weight",
+          "q8_offset": 496496,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0030571904499083757,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 13472,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 13728,
+          "kind": "f32",
+          "name": "frame_input.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.00341702438890934,
+          "name": "frame_input.weight",
+          "q8_offset": 516992,
+          "q8_payload_bytes": 5120,
+          "q8_storage_bytes": 5136,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0008223787881433964,
+          "row_stride": 80,
+          "row_values": 67,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 13984,
+          "shape": [
+            64,
+            67,
+            1
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 14240,
+          "kind": "f32",
+          "name": "token_blocks.0.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004423901438713074,
+          "name": "token_blocks.0.first.weight",
+          "q8_offset": 522128,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0018686280818656087,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 14496,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 14752,
+          "kind": "f32",
+          "name": "token_blocks.0.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 14756,
+          "kind": "f32",
+          "name": "token_blocks.0.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004672616720199585,
+          "name": "token_blocks.0.second.weight",
+          "q8_offset": 542624,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001971416175365448,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 15012,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 15268,
+          "kind": "f32",
+          "name": "token_blocks.1.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004617094993591309,
+          "name": "token_blocks.1.first.weight",
+          "q8_offset": 563120,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019575089681893587,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 15524,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 15780,
+          "kind": "f32",
+          "name": "token_blocks.1.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 15784,
+          "kind": "f32",
+          "name": "token_blocks.1.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004724547266960144,
+          "name": "token_blocks.1.second.weight",
+          "q8_offset": 583616,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019792821258306503,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 16040,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 16296,
+          "kind": "f32",
+          "name": "token_blocks.2.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004624307155609131,
+          "name": "token_blocks.2.first.weight",
+          "q8_offset": 604112,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0020047437865287066,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 16552,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 16808,
+          "kind": "f32",
+          "name": "token_blocks.2.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 16812,
+          "kind": "f32",
+          "name": "token_blocks.2.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005642418749630451,
+          "name": "token_blocks.2.second.weight",
+          "q8_offset": 624608,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019389580702409148,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 17068,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 17324,
+          "kind": "f32",
+          "name": "token_blocks.3.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004632115364074707,
+          "name": "token_blocks.3.first.weight",
+          "q8_offset": 645104,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019759912975132465,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 17580,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 17836,
+          "kind": "f32",
+          "name": "token_blocks.3.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 17840,
+          "kind": "f32",
+          "name": "token_blocks.3.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005109846591949463,
+          "name": "token_blocks.3.second.weight",
+          "q8_offset": 665600,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0018577633891254663,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 18096,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 18352,
+          "kind": "f32",
+          "name": "token_blocks.4.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004927337169647217,
+          "name": "token_blocks.4.first.weight",
+          "q8_offset": 686096,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002062717219814658,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 18608,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 18864,
+          "kind": "f32",
+          "name": "token_blocks.4.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 18868,
+          "kind": "f32",
+          "name": "token_blocks.4.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004394322633743286,
+          "name": "token_blocks.4.second.weight",
+          "q8_offset": 706592,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.001975419232621789,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 19124,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 19380,
+          "kind": "f32",
+          "name": "token_blocks.5.first.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0047682225704193115,
+          "name": "token_blocks.5.first.weight",
+          "q8_offset": 727088,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.002070622518658638,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 19636,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 19892,
+          "kind": "f32",
+          "name": "token_blocks.5.scale",
+          "residency": "stageable_acoustic",
+          "shape": []
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 19896,
+          "kind": "f32",
+          "name": "token_blocks.5.second.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005057753063738346,
+          "name": "token_blocks.5.second.weight",
+          "q8_offset": 747584,
+          "q8_payload_bytes": 20480,
+          "q8_storage_bytes": 20496,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0019648221787065268,
+          "row_stride": 320,
+          "row_values": 320,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 20152,
+          "shape": [
+            64,
+            64,
+            5
+          ]
+        },
+        {
+          "f32_bytes": 256,
+          "f32_offset": 20408,
+          "kind": "f32",
+          "name": "token_input.bias",
+          "residency": "stageable_acoustic",
+          "shape": [
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0011715106666088104,
+          "name": "token_input.weight",
+          "q8_offset": 768080,
+          "q8_payload_bytes": 5120,
+          "q8_storage_bytes": 5136,
+          "residency": "stageable_acoustic",
+          "rmse": 0.0004434670845512301,
+          "row_stride": 80,
+          "row_values": 66,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 20664,
+          "shape": [
+            64,
+            66,
+            1
+          ]
+        }
+      ],
+      "weights_q8": {
+        "bytes": 773216,
+        "sha256": "4b73de12691313359aa3099c203f708f8e643dd676b82a66ed36ca7a2a72b734"
+      }
+    },
+    "macs": {
+      "per_feature_frame": 497088,
+      "per_token": 262336
+    },
+    "parameters": 773351
+  },
+  "inputs": {
+    "acoustic_checkpoint": {
+      "path": "/private/tmp/direct-heart-native10237-w64-bound-20k-deployment/best.pt",
+      "sha256": "4c03e7fa61654194efaab0a7a302346e9710bfe498c5049542c36ddf9005bcd1"
+    },
+    "lowrank_checkpoint": {
+      "path": "/private/tmp/fargan-lowrank-recovery-unroll8-v1/lowrank-recovery.pt",
+      "sha256": "8a4c4d3fa190192c40d516203fce7c2a8479cd230e0fa0e6ed6bc3d8c3a010bb"
+    },
+    "mapper": {
+      "path": "/private/tmp/map_fargan_checkpoint.py",
+      "sha256": "9f99075357babce25556a125f9c8e1c5bd88f2042136af4030e6506bb0a7fdcf"
+    },
+    "teacher_checkpoint": {
+      "path": "/private/tmp/opus-fargan-ceiling/dnn/models/fargan_sq1Ab_adv_50.pth",
+      "sha256": "2eb56f36f71f246174d769658b5712fa81214650bd425cf050c740c8d6b4464c"
+    }
+  },
+  "vocoder": {
+    "architecture": {
+      "layers": [
+        {
+          "inputs": 328,
+          "macs": 33280,
+          "name": "fwc",
+          "outputs": 192,
+          "rank": 64
+        },
+        {
+          "inputs": 192,
+          "macs": 12288,
+          "name": "fwc_gate.gate",
+          "outputs": 192,
+          "rank": 32
+        },
+        {
+          "inputs": 272,
+          "macs": 72192,
+          "name": "gru1.input",
+          "outputs": 480,
+          "rank": 96
+        },
+        {
+          "inputs": 160,
+          "macs": 20480,
+          "name": "gru1.recurrent",
+          "outputs": 480,
+          "rank": 32
+        },
+        {
+          "inputs": 240,
+          "macs": 29952,
+          "name": "gru2.input",
+          "outputs": 384,
+          "rank": 48
+        },
+        {
+          "inputs": 128,
+          "macs": 12288,
+          "name": "gru2.recurrent",
+          "outputs": 384,
+          "rank": 24
+        },
+        {
+          "inputs": 208,
+          "macs": 18944,
+          "name": "gru3.input",
+          "outputs": 384,
+          "rank": 32
+        },
+        {
+          "inputs": 128,
+          "macs": 12288,
+          "name": "gru3.recurrent",
+          "outputs": 384,
+          "rank": 24
+        },
+        {
+          "inputs": 160,
+          "macs": 5120,
+          "name": "gru1_gate.gate",
+          "outputs": 160,
+          "rank": 16
+        },
+        {
+          "inputs": 128,
+          "macs": 4096,
+          "name": "gru2_gate.gate",
+          "outputs": 128,
+          "rank": 16
+        },
+        {
+          "inputs": 128,
+          "macs": 4096,
+          "name": "gru3_gate.gate",
+          "outputs": 128,
+          "rank": 16
+        },
+        {
+          "inputs": 688,
+          "macs": 52224,
+          "name": "skip",
+          "outputs": 128,
+          "rank": 64
+        },
+        {
+          "inputs": 128,
+          "macs": 4096,
+          "name": "skip_gate.gate",
+          "outputs": 128,
+          "rank": 16
+        }
+      ],
+      "macs_per_output_second": 121683200,
+      "parameters": 357589,
+      "preset": "device",
+      "signal_macs_per_subframe": 286464
+    },
+    "layout": {
+      "alignment": 16,
+      "format": "row-q8-v1",
+      "params_f32": {
+        "bytes": 19272,
+        "sha256": "b65d2e22db029765821bfc73e65afcbcce425cb94fcfae99b82b1de191a4ba25"
+      },
+      "quantization": "symmetric int8 per output row; q in [-127,127]",
+      "residency_totals": {
+        "conditioner": {
+          "f32_bytes": 2944,
+          "q8_storage_bytes": 71232,
+          "total_bytes": 74176
+        },
+        "hot_signal": {
+          "f32_bytes": 16328,
+          "q8_storage_bytes": 294432,
+          "total_bytes": 310760
+        }
+      },
+      "simd_guard_bytes_per_weight_tensor": 16,
+      "tensors": [
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.021448060870170593,
+          "name": "condition_context.weight",
+          "q8_offset": 0,
+          "q8_payload_bytes": 24576,
+          "q8_storage_bytes": 24592,
+          "residency": "conditioner",
+          "rmse": 0.001432551071047783,
+          "row_stride": 192,
+          "row_values": 192,
+          "rows": 128,
+          "scale_count": 128,
+          "scale_offset": 0,
+          "shape": [
+            128,
+            192
+          ]
+        },
+        {
+          "f32_bytes": 4,
+          "f32_offset": 512,
+          "kind": "f32",
+          "name": "condition_gain.bias",
+          "residency": "hot_signal",
+          "shape": [
+            1
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.001930341124534607,
+          "name": "condition_gain.weight",
+          "q8_offset": 24592,
+          "q8_payload_bytes": 80,
+          "q8_storage_bytes": 96,
+          "residency": "hot_signal",
+          "rmse": 0.0011600268771871924,
+          "row_stride": 80,
+          "row_values": 80,
+          "rows": 1,
+          "scale_count": 1,
+          "scale_offset": 516,
+          "shape": [
+            1,
+            80
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0021263454109430313,
+          "name": "condition_input.weight",
+          "q8_offset": 24688,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "conditioner",
+          "rmse": 0.0006032044184394181,
+          "row_stride": 32,
+          "row_values": 32,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 520,
+          "shape": [
+            64,
+            32
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.015261505730450153,
+          "name": "condition_output.weight",
+          "q8_offset": 26752,
+          "q8_payload_bytes": 40960,
+          "q8_storage_bytes": 40976,
+          "residency": "conditioner",
+          "rmse": 0.0010267167817801237,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 320,
+          "scale_count": 320,
+          "scale_offset": 776,
+          "shape": [
+            320,
+            128
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.007347092032432556,
+          "name": "fwc.input.weight",
+          "q8_offset": 67728,
+          "q8_payload_bytes": 21504,
+          "q8_storage_bytes": 21520,
+          "residency": "hot_signal",
+          "rmse": 0.0012925236951559782,
+          "row_stride": 336,
+          "row_values": 328,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 2056,
+          "shape": [
+            64,
+            328
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0075120218098163605,
+          "name": "fwc.output.weight",
+          "q8_offset": 89248,
+          "q8_payload_bytes": 12288,
+          "q8_storage_bytes": 12304,
+          "residency": "hot_signal",
+          "rmse": 0.0011345137609168887,
+          "row_stride": 64,
+          "row_values": 64,
+          "rows": 192,
+          "scale_count": 192,
+          "scale_offset": 2312,
+          "shape": [
+            192,
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004702180624008179,
+          "name": "fwc_gate.gate.input.weight",
+          "q8_offset": 101552,
+          "q8_payload_bytes": 6144,
+          "q8_storage_bytes": 6160,
+          "residency": "hot_signal",
+          "rmse": 0.0011157785775139928,
+          "row_stride": 192,
+          "row_values": 192,
+          "rows": 32,
+          "scale_count": 32,
+          "scale_offset": 3080,
+          "shape": [
+            32,
+            192
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.006117478013038635,
+          "name": "fwc_gate.gate.output.weight",
+          "q8_offset": 107712,
+          "q8_payload_bytes": 6144,
+          "q8_storage_bytes": 6160,
+          "residency": "hot_signal",
+          "rmse": 0.000808372744359076,
+          "row_stride": 32,
+          "row_values": 32,
+          "rows": 192,
+          "scale_count": 192,
+          "scale_offset": 3208,
+          "shape": [
+            192,
+            32
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.006938934326171875,
+          "name": "gru1.input.input.weight",
+          "q8_offset": 113872,
+          "q8_payload_bytes": 26112,
+          "q8_storage_bytes": 26128,
+          "residency": "hot_signal",
+          "rmse": 0.0017040291568264365,
+          "row_stride": 272,
+          "row_values": 272,
+          "rows": 96,
+          "scale_count": 96,
+          "scale_offset": 3976,
+          "shape": [
+            96,
+            272
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.00730559229850769,
+          "name": "gru1.input.output.weight",
+          "q8_offset": 140000,
+          "q8_payload_bytes": 46080,
+          "q8_storage_bytes": 46096,
+          "residency": "hot_signal",
+          "rmse": 0.0010952383745461702,
+          "row_stride": 96,
+          "row_values": 96,
+          "rows": 480,
+          "scale_count": 480,
+          "scale_offset": 4360,
+          "shape": [
+            480,
+            96
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005022326484322548,
+          "name": "gru1.recurrent.input.weight",
+          "q8_offset": 186096,
+          "q8_payload_bytes": 5120,
+          "q8_storage_bytes": 5136,
+          "residency": "hot_signal",
+          "rmse": 0.0016423339257016778,
+          "row_stride": 160,
+          "row_values": 160,
+          "rows": 32,
+          "scale_count": 32,
+          "scale_offset": 6280,
+          "shape": [
+            32,
+            160
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0032715201377868652,
+          "name": "gru1.recurrent.output.weight",
+          "q8_offset": 191232,
+          "q8_payload_bytes": 15360,
+          "q8_storage_bytes": 15376,
+          "residency": "hot_signal",
+          "rmse": 0.0006294824997894466,
+          "row_stride": 32,
+          "row_values": 32,
+          "rows": 480,
+          "scale_count": 480,
+          "scale_offset": 6408,
+          "shape": [
+            480,
+            32
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0040110573172569275,
+          "name": "gru1_gate.gate.input.weight",
+          "q8_offset": 206608,
+          "q8_payload_bytes": 2560,
+          "q8_storage_bytes": 2576,
+          "residency": "hot_signal",
+          "rmse": 0.0017576045356690884,
+          "row_stride": 160,
+          "row_values": 160,
+          "rows": 16,
+          "scale_count": 16,
+          "scale_offset": 8328,
+          "shape": [
+            16,
+            160
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.003249228000640869,
+          "name": "gru1_gate.gate.output.weight",
+          "q8_offset": 209184,
+          "q8_payload_bytes": 2560,
+          "q8_storage_bytes": 2576,
+          "residency": "hot_signal",
+          "rmse": 0.0009356013615615666,
+          "row_stride": 16,
+          "row_values": 16,
+          "rows": 160,
+          "scale_count": 160,
+          "scale_offset": 8392,
+          "shape": [
+            160,
+            16
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005210399627685547,
+          "name": "gru2.input.input.weight",
+          "q8_offset": 211760,
+          "q8_payload_bytes": 11520,
+          "q8_storage_bytes": 11536,
+          "residency": "hot_signal",
+          "rmse": 0.0018050889484584332,
+          "row_stride": 240,
+          "row_values": 240,
+          "rows": 48,
+          "scale_count": 48,
+          "scale_offset": 9032,
+          "shape": [
+            48,
+            240
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005932748317718506,
+          "name": "gru2.input.output.weight",
+          "q8_offset": 223296,
+          "q8_payload_bytes": 18432,
+          "q8_storage_bytes": 18448,
+          "residency": "hot_signal",
+          "rmse": 0.0010252913925796747,
+          "row_stride": 48,
+          "row_values": 48,
+          "rows": 384,
+          "scale_count": 384,
+          "scale_offset": 9224,
+          "shape": [
+            384,
+            48
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004356503486633301,
+          "name": "gru2.recurrent.input.weight",
+          "q8_offset": 241744,
+          "q8_payload_bytes": 3072,
+          "q8_storage_bytes": 3088,
+          "residency": "hot_signal",
+          "rmse": 0.0014544699806720018,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 24,
+          "scale_count": 24,
+          "scale_offset": 10760,
+          "shape": [
+            24,
+            128
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.002375677227973938,
+          "name": "gru2.recurrent.output.weight",
+          "q8_offset": 244832,
+          "q8_payload_bytes": 12288,
+          "q8_storage_bytes": 12304,
+          "residency": "hot_signal",
+          "rmse": 0.0006356070516631007,
+          "row_stride": 32,
+          "row_values": 24,
+          "rows": 384,
+          "scale_count": 384,
+          "scale_offset": 10856,
+          "shape": [
+            384,
+            24
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004728555679321289,
+          "name": "gru2_gate.gate.input.weight",
+          "q8_offset": 257136,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "hot_signal",
+          "rmse": 0.0018544566119089723,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 16,
+          "scale_count": 16,
+          "scale_offset": 12392,
+          "shape": [
+            16,
+            128
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0045709386467933655,
+          "name": "gru2_gate.gate.output.weight",
+          "q8_offset": 259200,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "hot_signal",
+          "rmse": 0.0010809015948325396,
+          "row_stride": 16,
+          "row_values": 16,
+          "rows": 128,
+          "scale_count": 128,
+          "scale_offset": 12456,
+          "shape": [
+            128,
+            16
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004200354218482971,
+          "name": "gru3.input.input.weight",
+          "q8_offset": 261264,
+          "q8_payload_bytes": 6656,
+          "q8_storage_bytes": 6672,
+          "residency": "hot_signal",
+          "rmse": 0.0017366732936352491,
+          "row_stride": 208,
+          "row_values": 208,
+          "rows": 32,
+          "scale_count": 32,
+          "scale_offset": 12968,
+          "shape": [
+            32,
+            208
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004588378593325615,
+          "name": "gru3.input.output.weight",
+          "q8_offset": 267936,
+          "q8_payload_bytes": 12288,
+          "q8_storage_bytes": 12304,
+          "residency": "hot_signal",
+          "rmse": 0.0008796330075711012,
+          "row_stride": 32,
+          "row_values": 32,
+          "rows": 384,
+          "scale_count": 384,
+          "scale_offset": 13096,
+          "shape": [
+            384,
+            32
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.003441639244556427,
+          "name": "gru3.recurrent.input.weight",
+          "q8_offset": 280240,
+          "q8_payload_bytes": 3072,
+          "q8_storage_bytes": 3088,
+          "residency": "hot_signal",
+          "rmse": 0.0014582527801394463,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 24,
+          "scale_count": 24,
+          "scale_offset": 14632,
+          "shape": [
+            24,
+            128
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.002637609839439392,
+          "name": "gru3.recurrent.output.weight",
+          "q8_offset": 283328,
+          "q8_payload_bytes": 12288,
+          "q8_storage_bytes": 12304,
+          "residency": "hot_signal",
+          "rmse": 0.000669134606141597,
+          "row_stride": 32,
+          "row_values": 24,
+          "rows": 384,
+          "scale_count": 384,
+          "scale_offset": 14728,
+          "shape": [
+            384,
+            24
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0038018785417079926,
+          "name": "gru3_gate.gate.input.weight",
+          "q8_offset": 295632,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "hot_signal",
+          "rmse": 0.0013381688622757792,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 16,
+          "scale_count": 16,
+          "scale_offset": 16264,
+          "shape": [
+            16,
+            128
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004663914442062378,
+          "name": "gru3_gate.gate.output.weight",
+          "q8_offset": 297696,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "hot_signal",
+          "rmse": 0.0009127610246650875,
+          "row_stride": 16,
+          "row_values": 16,
+          "rows": 128,
+          "scale_count": 128,
+          "scale_offset": 16328,
+          "shape": [
+            128,
+            16
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.005813807249069214,
+          "name": "pitch_embedding.weight",
+          "q8_offset": 299760,
+          "q8_payload_bytes": 3584,
+          "q8_storage_bytes": 3600,
+          "residency": "conditioner",
+          "rmse": 0.0022106037940829992,
+          "row_stride": 16,
+          "row_values": 12,
+          "rows": 224,
+          "scale_count": 224,
+          "scale_offset": 16840,
+          "shape": [
+            224,
+            12
+          ]
+        },
+        {
+          "f32_bytes": 16,
+          "f32_offset": 17736,
+          "kind": "f32",
+          "name": "pitch_gains.bias",
+          "residency": "hot_signal",
+          "shape": [
+            4
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.014531098306179047,
+          "name": "pitch_gains.weight",
+          "q8_offset": 303360,
+          "q8_payload_bytes": 768,
+          "q8_storage_bytes": 784,
+          "residency": "hot_signal",
+          "rmse": 0.006395193748176098,
+          "row_stride": 192,
+          "row_values": 192,
+          "rows": 4,
+          "scale_count": 4,
+          "scale_offset": 17752,
+          "shape": [
+            4,
+            192
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.008890329860150814,
+          "name": "skip.input.weight",
+          "q8_offset": 304144,
+          "q8_payload_bytes": 44032,
+          "q8_storage_bytes": 44048,
+          "residency": "hot_signal",
+          "rmse": 0.0013168522855266929,
+          "row_stride": 688,
+          "row_values": 688,
+          "rows": 64,
+          "scale_count": 64,
+          "scale_offset": 17768,
+          "shape": [
+            64,
+            688
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.00739625096321106,
+          "name": "skip.output.weight",
+          "q8_offset": 348192,
+          "q8_payload_bytes": 8192,
+          "q8_storage_bytes": 8208,
+          "residency": "hot_signal",
+          "rmse": 0.0014664881164208055,
+          "row_stride": 64,
+          "row_values": 64,
+          "rows": 128,
+          "scale_count": 128,
+          "scale_offset": 18024,
+          "shape": [
+            128,
+            64
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.004590153694152832,
+          "name": "skip_gate.gate.input.weight",
+          "q8_offset": 356400,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "hot_signal",
+          "rmse": 0.0015665770042687654,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 16,
+          "scale_count": 16,
+          "scale_offset": 18536,
+          "shape": [
+            16,
+            128
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0039438605308532715,
+          "name": "skip_gate.gate.output.weight",
+          "q8_offset": 358464,
+          "q8_payload_bytes": 2048,
+          "q8_storage_bytes": 2064,
+          "residency": "hot_signal",
+          "rmse": 0.0008452642941847444,
+          "row_stride": 16,
+          "row_values": 16,
+          "rows": 128,
+          "scale_count": 128,
+          "scale_offset": 18600,
+          "shape": [
+            128,
+            16
+          ]
+        },
+        {
+          "kind": "q8_per_output_row",
+          "max_abs_error": 0.0018759407103061676,
+          "name": "waveform.weight",
+          "q8_offset": 360528,
+          "q8_payload_bytes": 5120,
+          "q8_storage_bytes": 5136,
+          "residency": "hot_signal",
+          "rmse": 0.0007562637911178172,
+          "row_stride": 128,
+          "row_values": 128,
+          "rows": 40,
+          "scale_count": 40,
+          "scale_offset": 19112,
+          "shape": [
+            40,
+            128
+          ]
+        }
+      ],
+      "weights_q8": {
+        "bytes": 365664,
+        "sha256": "34d00b2e88259098928402e28edfd1b0828352227db0504ef1451d0ee7a06496"
+      }
+    }
+  }
+}

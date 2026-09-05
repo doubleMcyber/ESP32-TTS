@@ -23,6 +23,15 @@ if(SNT_ENABLE_SPECTRAL_PROBE)
     set(SNT_SPECTRAL_PROBE_SRC "spectral_probe.c")
 endif()
 
+option(SNT_HQ_FARGAN_PROFILE "Profile production HQ FARGAN layers" OFF)
+option(SNT_HQ_FARGAN_Q8_TILE "Stage HQ FARGAN q8 layers in the internal arena" ON)
+option(SNT_HQ_FARGAN_Q8_RESIDENT "Keep measured HQ FARGAN q8 layers resident" ON)
+set(SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT "" CACHE STRING
+    "HQ float-weight cache prefix (empty selects 20560 resident, 154960 otherwise)")
+if(SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT STREQUAL "" AND SNT_HQ_FARGAN_Q8_RESIDENT)
+    set(SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT 20560)
+endif()
+
 idf_component_register(
     SRCS
         "main.c"
@@ -89,4 +98,27 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
 )
 if(SNT_ENABLE_SPECTRAL_PROBE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE SNT_SPECTRAL_PROBE)
+endif()
+if(SNT_HQ_FARGAN_PROFILE)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE SNT_HQ_FARGAN_PROFILE)
+endif()
+if(SNT_HQ_FARGAN_Q8_TILE)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE SNT_HQ_FARGAN_Q8_TILE)
+endif()
+if(SNT_HQ_FARGAN_Q8_RESIDENT)
+    if(NOT SNT_HQ_FARGAN_Q8_TILE)
+        message(FATAL_ERROR "SNT_HQ_FARGAN_Q8_RESIDENT requires Q8_TILE")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE SNT_HQ_FARGAN_Q8_RESIDENT)
+endif()
+if(NOT SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT STREQUAL "")
+    if(NOT SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT MATCHES "^(0|[1-9][0-9]*)$" OR
+       SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT GREATER 154960)
+        message(FATAL_ERROR "SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT must be 0..154960")
+    endif()
+    if(SNT_HQ_FARGAN_Q8_RESIDENT AND SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT GREATER 22560)
+        message(FATAL_ERROR "Resident q8 weights leave at most 22560 float-cache bytes")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE
+        SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT=${SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT})
 endif()

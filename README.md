@@ -13,13 +13,15 @@ is constrained neural TTS. HQ accepts up to 96 printable ASCII bytes, 80 IDs,
 and 184 generated frames (1.84 seconds). `Hello.` is the qualified HQ preset;
 longer text can exceed the frame limit even within the byte limit. The eight
 legacy presets use their original IDs and durations. HQ remains slower than
-real time; prior device measurements are recorded in `NOTES.md`.
+real time. The current clock/cache experiment reduced Hello synthesis from
+19.33 to 12.37 seconds with byte-identical audio. See the
+[experiment record](docs/improvement-experiments.md) for measurements and limits.
 
 ## Exact target
 
 - ESP32-S3 DevKitC-1 N8R2, dual-core 240 MHz
-- 8 MB Quad flash
-- 2 MB Quad PSRAM at 40 MHz; Octal PSRAM is disabled
+- 8 MB Quad flash at 80 MHz
+- 2 MB Quad PSRAM at 80 MHz; Octal PSRAM is disabled
 - ESP-IDF 6.0.2 and ESP-NN 1.2.7
 - 163,840-byte internal-SRAM inference arena
 - Native USB Serial/JTAG for the independent capture path
@@ -46,6 +48,17 @@ live under `main/model/`; neither `runs/` nor an existing build directory is
 required. Configuration verifies artifact sizes and SHA-256 hashes against
 `main/model/manifest.json`. Experimental spectral probes are off by default;
 enable explicitly with `idf.py -DSNT_ENABLE_SPECTRAL_PROBE=ON build`.
+
+Fresh builds select the measured mixed HQ cache, with profiling disabled.
+Existing `sdkconfig` files retain their old clock settings: select 80 MHz for
+both flash and PSRAM in `idf.py menuconfig` to match these defaults. Existing
+experiment build directories can also retain CMake overrides. To select the
+current cache explicitly, use:
+
+```sh
+idf.py -DSNT_HQ_FARGAN_PROFILE=OFF -DSNT_HQ_FARGAN_Q8_TILE=ON \
+  -DSNT_HQ_FARGAN_Q8_RESIDENT=ON -DSNT_HQ_FARGAN_FLOAT_CACHE_LIMIT=20560 build
+```
 
 The ESP-IDF activation helper on the verified Mac prints a known
 `bool_dealloc` shutdown error after exporting a usable environment. The build

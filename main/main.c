@@ -465,7 +465,14 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
         rc = hq_fargan_cache_float_weights(&s_hq_fargan, s_arena,
                                             sizeof(s_arena));
         if (rc == HQ_FARGAN_OK) {
+#ifdef SNT_HQ_FARGAN_Q8_TILE
+            /* The arena reserves cache storage and reusable SIMD staging. */
+            cached_bytes = sizeof(s_arena);
+#elif defined(SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT)
+            cached_bytes = SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT;
+#else
             cached_bytes = HQ_FARGAN_FLOAT_CACHE_BYTES;
+#endif
             rc = hq_fargan_synthesize(&s_hq_fargan, features, frames, audio,
                                       (size_t)frames * HQ_FARGAN_FRAME_SAMPLES,
                                       vocoder_workspace, vocoder_bytes);

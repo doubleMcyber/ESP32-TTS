@@ -1305,3 +1305,30 @@ possible contributor, not a reproduced diagnosis. No playback fix is applied.
 The user requested ideas for a much more striking synthesis experience.
 Real phase/frame-driven visuals would require additional firmware telemetry;
 the existing HTTP metrics describe completed requests.
+
+## 2026-09-06: clock, SIMD staging, cache, and bandwidth experiments
+
+The user authorized all proposed improvement experiments. On the connected N8R2,
+80 MHz flash/PSRAM plus measured mixed-cache residency reduced median Hello
+from 19.325 to 12.374355 seconds. All four tested phrases retained their exact
+PCM. The selected policy keeps 14 hot q8 matrices, a 20,560-byte float prefix,
+and 2,000 bytes of staging within the existing 163,840-byte arena. Removing all
+float residency regressed, and the alternate 14,416-byte prefix was slower.
+The defaults now select the measured winner with profiling off. Existing
+sdkconfig and CMake overrides must be updated explicitly, as described in README.
+
+The full host suite and independent sanitized cache review passed. The prior
+LUT numerical diagnostic remains a recorded failure under its existing human
+override. The full heap-diagnostic suite passed, including max96, CRLF, and the
+expected frame-limit error. Every measured request recovered the 620-byte/three-
+block internal and 48-byte/three-block PSRAM worker baseline. Minimum stack
+reserve was 20,616 bytes. Normal firmware restoration and acceptance are next.
+[The experiment record](docs/improvement-experiments.md) contains every measured
+variant, failed attempts, constraints, and local evidence paths.
+
+Twelve blind native-24-kHz versus controlled-16-kHz pairs are ready in
+`runs/improvement-experiments-20260905/fidelity/LISTEN.md`. Objective validation
+passed; human preference is unknown. The acoustic/vocoder factorial is blocked
+on the four named original checkpoints listed in the experiment record.
+Additional-board testing awaits an octal-PSRAM S3 or P4. No substitute artifacts,
+new training, model changes, or Mac network changes were used.

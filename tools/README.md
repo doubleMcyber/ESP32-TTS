@@ -119,3 +119,47 @@ for phrase_id in 0 1 2 3 4 5 6 7; do
     third_party/sanotts/mcu/test/fixtures/en_us_r7 "$phrase_id"
 done
 ```
+
+## HQ performance experiments
+
+`benchmark_hq.py` captures one warmup, three measured Hello requests, then
+Marlon, Rural, and Why. It uses the unchanged HQ frame/model validator and
+compares every PCM byte with an accepted baseline when supplied:
+
+```sh
+python3 tools/benchmark_hq.py --port PORT --output runs/hq-baseline
+python3 tools/benchmark_hq.py --port PORT --output runs/hq-candidate \
+  --baseline runs/hq-baseline
+```
+
+It drains and records boot text before sending the first command. No failing
+request is retried. The top-level `accepted` flag covers the entire sweep;
+individual successful captures do not establish cross-build parity alone.
+Memory acceptance uses the separate diagnostic suite above. Keep each flashed
+binary's SHA-256, sdkconfig, CMake cache, build log, and source diff beside its
+capture. The serial firmware tag alone cannot identify experiment flags.
+
+The CMake controls are `SNT_HQ_FARGAN_PROFILE`, `SNT_HQ_FARGAN_Q8_TILE`,
+`SNT_HQ_FARGAN_Q8_RESIDENT`, and `SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT`. Profiling
+prints 32 layer records after synthesis. Layer time includes copying; `copy_us`
+is a subset, not an additional cost. Initial cache loading is included in
+profiles from the resident experiment onward. End-to-end time also includes
+profile printing. Disable profiling for production timing.
+
+The sanitized host probe exercises the target multiplication/scaling order,
+alignment, and the assembly kernel's extra prefetch guard. It cannot establish
+Xtensa instruction behavior; physical PCM comparison remains required:
+
+```sh
+cc -O1 -std=c11 -Wall -Wextra -Werror \
+  -fsanitize=address,undefined -fno-omit-frame-pointer -Imain \
+  -DSNT_HQ_FARGAN_HOST_MATVEC -DSNT_HQ_FARGAN_Q8_TILE \
+  -DSNT_HQ_FARGAN_Q8_RESIDENT -DSNT_HQ_FARGAN_FLOAT_CACHE_LIMIT=20560 \
+  tools/hq_runtime_experiment_test.c main/hq_fargan.c -lm -o /tmp/hq-cache-probe
+/tmp/hq-cache-probe main/model/hq/vocoder/weights_q8.bin \
+  main/model/hq/vocoder/params_f32.bin tools/fixtures/hq_acoustic/features.f32
+```
+
+HQ `internal_cache_bytes` and `arena_peak` report the arena reservation,
+including reusable staging, when tiling is enabled. They are not a measured
+transient high-water mark. Model bytes and the synthesis workspace are unchanged.

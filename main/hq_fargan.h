@@ -15,6 +15,13 @@ typedef struct {
     const float *params;
     const float *tanh_lut;
     const int8_t *cached_float_weights;
+#ifdef SNT_HQ_FARGAN_Q8_TILE
+    int8_t *quantized_tile;
+    size_t quantized_tile_bytes;
+#ifdef SNT_HQ_FARGAN_Q8_RESIDENT
+    const int8_t *resident_quantized_weights;
+#endif
+#endif
 } hq_fargan_model;
 
 enum {

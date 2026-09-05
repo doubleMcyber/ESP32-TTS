@@ -1217,3 +1217,39 @@ playback, prompt 409 while busy, disconnect/retry, and simultaneous HTTP/serial
 operation. A fresh GET to `/api/catalog` from the Mac still timed out after four
 seconds; no network settings were changed. The phone check is pending user
 access. The board is idle with normal firmware, and the Git remote is unset.
+
+## 2026-09-05: interactive HTTP signal-path explorer
+
+The UI now offers a selectable HQ/legacy signal-path illustration during the
+blocking synthesis request. Browser elapsed time is measured through WAV
+receipt; the diagram does not claim live internal stage progress. Motion stops
+at request completion or failure and respects reduced motion, visibility, and
+offscreen state. Verified returned PCM drives a sample scrubber and playback
+readout. Model artifacts remain available in a disclosure. The compact layout
+extends through 959 px so the desktop stage labels fit comfortably.
+
+The unchanged `node tools/web_ui_test.js` and `git diff --check` passed. A
+separate read-only closer exercised request cleanup, visibility/reduced-motion
+behavior, scrubber gating, and single-owner playback animation in an isolated
+VM. Safari inspection covered desktop and phone layouts, the 768 px and 960 px
+boundary cases, both themes, selectable stages, synthesis waiting, returned
+waveform playback/scrubbing, and legacy error recovery. Browser checks used a
+local fixture replaying the recorded normal-95ecc9f Hello PCM, not live HTTP
+inference. Its deliberate eight-second response delay is not a device timing.
+Safari's inspector also reported the existing CSP blocking a favicon request.
+
+The Impeccable detector reported two side-border warnings; both are CSS
+triangles (a connector arrowhead and an illustrative play symbol), not panel
+accent borders. No detector or test was changed. The final 55,000-byte page
+embeds successfully: the application build is 0x560520 bytes with 25% of its
+partition free. The pinned IDF activation helper still prints its documented
+`bool_dealloc` shutdown error before the successful build.
+
+The preferred Claude workflow lane failed with an expired OAuth session; the
+available native implementation and independent review lanes were used. Existing
+user design/tutorial/pre-commit files and the UI test were verified unchanged.
+No firmware C code, model, network setting, or board flash was changed. A fresh
+Mac request to `http://192.168.4.1/api/catalog` timed out after four seconds.
+Flashing and physical phone HTTP acceptance remain next steps. The preview and
+build logs are local scratch under `/tmp/esp32-ui-workflow/`; the Git remote is
+still unset.

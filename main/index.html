@@ -27,7 +27,6 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       --error: #a22b2b;
       --error-soft: #f6dddd;
       --radius: 12px;
-      --shadow: 0 14px 34px rgba(25, 45, 35, .10);
     }
 
     @media (prefers-color-scheme: dark) {
@@ -43,7 +42,6 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         --on-accent: #07150f;
         --error: #ff8e88;
         --error-soft: #4b2525;
-        --shadow: 0 18px 38px rgba(0, 0, 0, .28);
       }
     }
 
@@ -59,12 +57,12 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       line-height: 1.5;
     }
 
-    button, select, textarea { font: inherit; }
+    button, select, textarea, input { font: inherit; }
 
     .shell {
-      width: min(1120px, calc(100% - 40px));
+      width: min(1180px, calc(100% - 40px));
       margin: 0 auto;
-      padding: 28px 0 44px;
+      padding: 24px 0 44px;
     }
 
     header {
@@ -77,7 +75,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     h1 {
       margin: 0 0 6px;
-      font-size: clamp(1.85rem, 5vw, 3.15rem);
+      font-size: clamp(1.75rem, 4vw, 2.55rem);
       line-height: 1.05;
       letter-spacing: -.03em;
     }
@@ -101,7 +99,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     main {
       display: grid;
-      grid-template-columns: minmax(280px, .78fr) minmax(420px, 1.22fr);
+      grid-template-columns: minmax(300px, .76fr) minmax(440px, 1.24fr);
       gap: 18px;
       align-items: start;
     }
@@ -110,7 +108,358 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       border: 1px solid var(--line);
       border-radius: var(--radius);
       background: var(--surface);
-      box-shadow: var(--shadow);
+    }
+
+    .right-stack {
+      display: grid;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .pipeline { overflow: hidden; }
+
+    .pipeline-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: start;
+      padding: 18px 22px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .pipeline-head h2 { margin: 0 0 3px; }
+
+    .pipeline-head p {
+      max-width: 68ch;
+      margin: 0;
+      color: var(--muted);
+      font-size: .86rem;
+    }
+
+    .request-clock {
+      min-width: 154px;
+      padding-left: 18px;
+      border-left: 1px solid var(--line);
+      text-align: right;
+    }
+
+    .request-clock span,
+    .request-clock strong {
+      display: block;
+    }
+
+    .request-clock span {
+      color: var(--muted);
+      font-size: .7rem;
+      font-weight: 760;
+      letter-spacing: .055em;
+      text-transform: uppercase;
+    }
+
+    .request-clock strong {
+      margin-top: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .9rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pipeline-body { padding: 20px 22px 18px; }
+
+    .stage-path {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr);
+      align-items: stretch;
+    }
+
+    .stage-node {
+      position: relative;
+      z-index: 1;
+      min-width: 0;
+      min-height: 92px;
+      padding: 13px 13px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+
+    .stage-node:hover { border-color: var(--accent); }
+
+    .stage-node[data-selected="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .stage-index,
+    .stage-kind,
+    .stage-title {
+      display: block;
+    }
+
+    .stage-index {
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .68rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage-title {
+      font-size: .8rem;
+      font-weight: 790;
+      letter-spacing: .02em;
+    }
+
+    .stage-kind {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: .72rem;
+    }
+
+    .connector {
+      position: relative;
+      align-self: center;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .connector::after {
+      position: absolute;
+      top: -3px;
+      right: -1px;
+      width: 0;
+      height: 0;
+      border-top: 3px solid transparent;
+      border-bottom: 3px solid transparent;
+      border-left: 5px solid var(--line);
+      content: "";
+    }
+
+    .packet {
+      position: absolute;
+      top: -3px;
+      left: 0;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0;
+    }
+
+    .pipeline[data-motion="running"] .packet {
+      opacity: 1;
+      animation: frame-transfer 1200ms cubic-bezier(.45, 0, .25, 1) infinite;
+    }
+
+    .pipeline[data-motion="running"] .connector:nth-of-type(2) .packet { animation-delay: 400ms; }
+    .pipeline[data-motion="running"] .connector:nth-of-type(3) .packet { animation-delay: 800ms; }
+
+    @keyframes frame-transfer {
+      0% { transform: translateX(0) scale(.7); opacity: 0; }
+      18% { opacity: 1; }
+      82% { opacity: 1; }
+      100% { transform: translateX(18px) scale(1); opacity: 0; }
+    }
+
+    .pipeline-inspector {
+      margin-top: 14px;
+    }
+
+    .stage-copy { padding: 12px 14px 13px; }
+
+    .pipeline-inspector h3 {
+      margin: 0 0 4px;
+      color: var(--text);
+      font-size: .79rem;
+      letter-spacing: .03em;
+      text-transform: none;
+    }
+
+    .pipeline-inspector p {
+      max-width: 72ch;
+      margin: 0;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    .mechanism-view {
+      min-height: 170px;
+      padding: 12px;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--surface-2);
+    }
+
+    .mechanism-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 11px;
+      color: var(--muted);
+      font-size: .66rem;
+      font-weight: 760;
+      letter-spacing: .05em;
+    }
+
+    .mechanism-grid {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) 12px minmax(0, 1.1fr) 12px minmax(0, 1.1fr) 12px minmax(0, .9fr);
+      align-items: center;
+      min-height: 118px;
+    }
+
+    .mechanism-unit {
+      min-width: 0;
+      height: 112px;
+      padding: 9px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      transition: border-color 180ms ease-out, background-color 180ms ease-out;
+    }
+
+    .mechanism-unit > span {
+      display: block;
+      overflow: hidden;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .6rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mechanism-view[data-stage="0"] .unit-ids,
+    .mechanism-view[data-stage="1"] .unit-frames,
+    .mechanism-view[data-stage="2"] .unit-wave,
+    .mechanism-view[data-stage="3"] .unit-browser {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .mechanism-arrow {
+      color: var(--muted);
+      font-size: .75rem;
+      text-align: center;
+    }
+
+    .id-ribbon {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-content: center;
+      height: 76px;
+    }
+
+    .id-ribbon i {
+      width: calc(25% - 3px);
+      height: 18px;
+      border: 1px solid var(--accent);
+      border-radius: 3px;
+      background: var(--accent-soft);
+    }
+
+    .frame-bank {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 2px;
+      align-items: end;
+      height: 76px;
+      padding: 7px 4px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .frame-bank i,
+    .sample-field i {
+      display: block;
+      height: var(--signal-height);
+      min-height: 5px;
+      border-radius: 2px 2px 0 0;
+      background: var(--accent);
+      opacity: .7;
+      transform-origin: bottom;
+    }
+
+    .sample-field {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 76px;
+    }
+
+    .sample-field i {
+      flex: 1;
+      border-radius: 2px;
+      transform-origin: center;
+    }
+
+    .browser-output {
+      height: 68px;
+      margin-top: 7px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+
+    .browser-wave {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 30px;
+    }
+
+    .browser-wave i {
+      flex: 1;
+      height: var(--signal-height);
+      min-height: 2px;
+      max-height: 22px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .browser-controls {
+      display: grid;
+      grid-template-columns: 8px 1fr;
+      gap: 5px;
+      align-items: center;
+      margin-top: 6px;
+    }
+
+    .browser-controls i:first-child {
+      width: 0;
+      height: 0;
+      border-top: 4px solid transparent;
+      border-bottom: 4px solid transparent;
+      border-left: 7px solid var(--accent);
+    }
+
+    .browser-controls i:last-child { height: 2px; background: var(--line); }
+
+    .pipeline[data-motion="running"] .frame-bank i,
+    .pipeline[data-motion="running"] .sample-field i {
+      animation: signal-breathe 900ms cubic-bezier(.45, 0, .25, 1) infinite alternate;
+    }
+
+    .pipeline[data-motion="running"] .frame-bank i:nth-child(3n),
+    .pipeline[data-motion="running"] .sample-field i:nth-child(3n) { animation-delay: -300ms; }
+
+    .pipeline[data-motion="running"] .frame-bank i:nth-child(2n),
+    .pipeline[data-motion="running"] .sample-field i:nth-child(2n) { animation-delay: -600ms; }
+
+    @keyframes signal-breathe {
+      from { transform: scaleY(.58); opacity: .48; }
+      to { transform: scaleY(1); opacity: .9; }
+    }
+
+    .pipeline-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      margin: 10px 2px 0;
+      color: var(--muted);
+      font-size: .7rem;
     }
 
     .operator { padding: 22px; }
@@ -165,7 +514,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       font-size: .88rem;
     }
 
-    button {
+    #synthesize {
       width: 100%;
       min-height: 48px;
       border: 1px solid var(--accent);
@@ -177,11 +526,11 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       transition: transform 120ms ease-out, filter 120ms ease-out;
     }
 
-    button:hover:not(:disabled) { filter: brightness(1.08); }
-    button:active:not(:disabled) { transform: translateY(1px); }
-    button:disabled { cursor: wait; opacity: .58; }
+    #synthesize:hover:not(:disabled) { filter: brightness(1.08); }
+    #synthesize:active:not(:disabled) { transform: translateY(1px); }
+    #synthesize:disabled { cursor: wait; opacity: .58; }
 
-    button:focus-visible, select:focus-visible, textarea:focus-visible, audio:focus-visible {
+    button:focus-visible, select:focus-visible, textarea:focus-visible, audio:focus-visible, input:focus-visible, summary:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 3px;
     }
@@ -239,7 +588,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     .waveform-frame {
       position: relative;
-      height: 96px;
+      height: 128px;
       margin-top: 14px;
       overflow: hidden;
       border-radius: var(--radius);
@@ -276,6 +625,42 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     .waveform-caption span:first-child {
       font-weight: 780;
       letter-spacing: .045em;
+    }
+
+    .scrubber {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 9px 12px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    .scrubber label {
+      margin: 0;
+      color: var(--muted);
+      font-size: .75rem;
+      font-weight: 700;
+    }
+
+    .scrubber output {
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .72rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scrubber input {
+      grid-column: 1 / -1;
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .scrubber input:disabled { opacity: .48; }
+
+    .playback-note {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: .75rem;
     }
 
     .role-note {
@@ -333,11 +718,55 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     .pending { color: var(--muted); }
 
-    @media (max-width: 759px) {
+    .artifact-details {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .artifact-details summary {
+      color: var(--muted);
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .artifact-details dl { margin-top: 11px; }
+
+    @media (max-width: 959px) {
       .shell { width: min(100% - 24px, 620px); padding-top: 20px; }
       header { display: block; }
       .network { display: inline-block; margin-top: 14px; }
       main { grid-template-columns: 1fr; }
+      .pipeline-head { grid-template-columns: 1fr; padding: 17px 18px 14px; }
+      .request-clock {
+        display: flex;
+        justify-content: space-between;
+        min-width: 0;
+        padding: 10px 0 0;
+        border-top: 1px solid var(--line);
+        border-left: 0;
+        text-align: left;
+      }
+      .pipeline-body { padding: 17px 18px 15px; }
+      .stage-path { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .stage-node { min-height: 68px; padding: 10px; }
+      .stage-index { margin-bottom: 5px; }
+      .connector { display: none; }
+      .mechanism-view { min-height: 232px; overflow: hidden; }
+      .mechanism-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        min-height: 184px;
+      }
+      .mechanism-arrow { display: none; }
+      .mechanism-unit { height: 89px; padding: 7px; }
+      .id-ribbon, .frame-bank, .sample-field { height: 56px; }
+      .browser-output { height: 51px; margin-top: 4px; padding: 5px; }
+      .browser-wave { height: 23px; }
+      .browser-controls { margin-top: 3px; }
+      .pipeline-foot { display: block; }
+      .pipeline-foot span { display: block; margin-top: 3px; }
       .operator, .metric-group { padding: 18px; }
       .telemetry-head { padding: 18px; }
       dl { grid-template-columns: 1fr; gap: 2px; }
@@ -345,7 +774,11 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { transition-duration: 0s !important; }
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0s !important;
+        transition-duration: 0s !important;
+      }
     }
   </style>
 </head>
@@ -382,7 +815,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
         <ol class="states" aria-label="Synthesis state" aria-live="polite">
           <li id="state-0"><span>REQUEST READY</span><small>bounded text</small></li>
-          <li id="state-1"><span>ON-DEVICE SYNTHESIS</span><small>eSpeak-ng + neural</small></li>
+          <li id="state-1"><span>ON-DEVICE SYNTHESIS</span><small id="state-work-detail">eSpeak-ng + neural</small></li>
           <li id="state-2"><span>WAV READY</span><small>mono PCM16</small></li>
         </ol>
 
@@ -396,10 +829,112 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
           <span>PEAK-NORMALIZED PHONE VIEW</span>
           <span id="waveform-status" aria-live="polite">Awaiting synthesis</span>
         </div>
+        <div class="scrubber">
+          <label for="waveform-scrub">Inspect returned PCM</label>
+          <output id="scrub-readout" for="waveform-scrub">No sample selected</output>
+          <input id="waveform-scrub" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Scrub the latest returned PCM waveform">
+        </div>
+        <p id="playback-note" class="playback-note" aria-live="polite">Native audio controls remain available when a WAV is ready.</p>
         <p class="role-note">This phone or Mac is only the keyboard, display, and speaker. Phonemization and speech inference run on the ESP32 with no upstream connection.</p>
       </section>
 
-      <section class="panel telemetry" aria-labelledby="telemetry-title">
+      <div class="right-stack">
+        <section id="pipeline" class="panel pipeline" aria-labelledby="pipeline-title">
+          <div class="pipeline-head">
+            <div>
+              <h2 id="pipeline-title">Inside the signal path</h2>
+              <p id="pipeline-summary">Select any stage to inspect the HQ text path running on the board.</p>
+            </div>
+            <div class="request-clock">
+              <span>Browser request</span>
+              <strong id="request-elapsed">Not running</strong>
+            </div>
+          </div>
+          <div class="pipeline-body">
+            <div class="stage-path" aria-label="Illustrative synthesis pipeline">
+              <button id="stage-0" class="stage-node" type="button" aria-pressed="true" data-selected="true">
+                <span class="stage-index">01</span>
+                <span id="stage-title-0" class="stage-title">TEXT</span>
+                <span id="stage-kind-0" class="stage-kind">eSpeak-ng</span>
+              </button>
+              <span class="connector" aria-hidden="true"><i class="packet"></i></span>
+              <button id="stage-1" class="stage-node" type="button" aria-pressed="false">
+                <span class="stage-index">02</span>
+                <span id="stage-title-1" class="stage-title">ACOUSTIC MODEL</span>
+                <span id="stage-kind-1" class="stage-kind">Width-64</span>
+              </button>
+              <span class="connector" aria-hidden="true"><i class="packet"></i></span>
+              <button id="stage-2" class="stage-node" type="button" aria-pressed="false">
+                <span class="stage-index">03</span>
+                <span id="stage-title-2" class="stage-title">VOCODER</span>
+                <span id="stage-kind-2" class="stage-kind">FARGAN</span>
+              </button>
+              <span class="connector" aria-hidden="true"><i class="packet"></i></span>
+              <button id="stage-3" class="stage-node" type="button" aria-pressed="false">
+                <span class="stage-index">04</span>
+                <span id="stage-title-3" class="stage-title">PLAYBACK</span>
+                <span id="stage-kind-3" class="stage-kind">Browser</span>
+              </button>
+            </div>
+            <div class="pipeline-inspector">
+              <div class="stage-copy">
+                <h3 id="stage-detail-title">Text becomes model input on the board</h3>
+                <p id="stage-detail" aria-live="polite">The pinned en-US eSpeak-ng frontend converts printable text to Kokoro IDs inside the ESP32.</p>
+              </div>
+              <div id="mechanism-view" class="mechanism-view" data-stage="0" role="img" aria-label="Illustrative transformation from model IDs through acoustic frames and waveform synthesis to browser audio">
+                <div class="mechanism-heading">
+                  <span>ILLUSTRATION</span>
+                  <span>not live stage progress</span>
+                </div>
+                <div class="mechanism-grid" aria-hidden="true">
+                  <div class="mechanism-unit unit-ids">
+                    <span id="mechanism-label-0">MODEL IDs</span>
+                    <div class="id-ribbon"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                  </div>
+                  <span class="mechanism-arrow">&gt;</span>
+                  <div class="mechanism-unit unit-frames">
+                    <span id="mechanism-label-1">ACOUSTIC FRAMES</span>
+                    <div class="frame-bank">
+                      <i style="--signal-height: 34px"></i><i style="--signal-height: 52px"></i>
+                      <i style="--signal-height: 25px"></i><i style="--signal-height: 60px"></i>
+                      <i style="--signal-height: 43px"></i><i style="--signal-height: 29px"></i>
+                      <i style="--signal-height: 55px"></i><i style="--signal-height: 38px"></i>
+                    </div>
+                  </div>
+                  <span class="mechanism-arrow">&gt;</span>
+                  <div class="mechanism-unit unit-wave">
+                    <span id="mechanism-label-2">PCM SAMPLES</span>
+                    <div class="sample-field">
+                      <i style="--signal-height: 18px"></i><i style="--signal-height: 38px"></i>
+                      <i style="--signal-height: 58px"></i><i style="--signal-height: 27px"></i>
+                      <i style="--signal-height: 48px"></i><i style="--signal-height: 66px"></i>
+                      <i style="--signal-height: 33px"></i><i style="--signal-height: 53px"></i>
+                      <i style="--signal-height: 23px"></i><i style="--signal-height: 43px"></i>
+                      <i style="--signal-height: 61px"></i><i style="--signal-height: 29px"></i>
+                    </div>
+                  </div>
+                  <span class="mechanism-arrow">&gt;</span>
+                  <div class="mechanism-unit unit-browser">
+                    <span>BROWSER WAV</span>
+                    <div class="browser-output">
+                      <div class="browser-wave">
+                        <i style="--signal-height: 6px"></i><i style="--signal-height: 15px"></i>
+                        <i style="--signal-height: 22px"></i><i style="--signal-height: 11px"></i>
+                        <i style="--signal-height: 18px"></i><i style="--signal-height: 8px"></i>
+                      </div>
+                      <div class="browser-controls"><i></i><i></i></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pipeline-foot">
+              <span id="pipeline-state" role="status" aria-live="polite">Select a stage to inspect how the signal changes.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel telemetry" aria-labelledby="telemetry-title">
         <div class="telemetry-head">
           <h2 id="telemetry-title">Device evidence</h2>
           <span id="run-label">No completed run</span>
@@ -412,7 +947,10 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
             <dt>Firmware</dt><dd id="firmware" class="pending">Loading</dd>
             <dt>Execution paths</dt><dd id="paths" class="pending">Loading</dd>
           </dl>
-          <dl id="artifacts"></dl>
+          <details class="artifact-details">
+            <summary>Model artifacts and SHA-256</summary>
+            <dl id="artifacts"></dl>
+          </details>
         </div>
 
         <div class="metric-group">
@@ -423,6 +961,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
             <dt>Output</dt><dd id="output" class="pending">Not run</dd>
             <dt>Audio duration</dt><dd id="duration" class="pending">Not run</dd>
             <dt>Synthesis wall time</dt><dd id="wall" class="pending">Not run</dd>
+            <dt>Browser request elapsed</dt><dd id="browser-wall" class="pending">Not run</dd>
             <dt>Real-time factor</dt><dd id="rtf" class="pending">Not run</dd>
             <dt>Arena peak</dt><dd id="arena" class="pending">Not run</dd>
             <dt>PSRAM workspace</dt><dd id="workspace" class="pending">Not run</dd>
@@ -430,7 +969,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
             <dt>PCM CRC32</dt><dd id="crc" class="pending">Not run</dd>
           </dl>
         </div>
-      </section>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -447,11 +987,70 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     const waveformFrame = byId('waveform-frame');
     const waveformPlayhead = byId('waveform-playhead');
     const waveformStatus = byId('waveform-status');
+    const waveformScrub = byId('waveform-scrub');
+    const scrubReadout = byId('scrub-readout');
+    const playbackNote = byId('playback-note');
+    const pipeline = byId('pipeline');
+    const mechanismView = byId('mechanism-view');
+    const requestElapsed = byId('request-elapsed');
+    const stageButtons = [0, 1, 2, 3].map(index => byId('stage-' + index));
     let audioUrl = null;
     let waveformPeaks = null;
+    let waveformSamples = null;
+    let waveformSampleRate = 0;
     let playheadFrame = null;
+    let requestFrame = null;
+    let requestStartedAt = null;
+    let pipelineVisible = true;
     let catalog = null;
     let busy = false;
+
+    const pipelinePaths = {
+      hq: [
+        {
+          title: 'TEXT', kind: 'eSpeak-ng',
+          heading: 'Text becomes model input on the board',
+          detail: 'The pinned en-US eSpeak-ng frontend converts printable text to Kokoro IDs inside the ESP32.'
+        },
+        {
+          title: 'ACOUSTIC MODEL', kind: 'Width-64',
+          heading: 'Timing expands into acoustic frames',
+          detail: 'A width-64 duration and acoustic network expands model IDs into 20-channel conditioning frames.'
+        },
+        {
+          title: 'VOCODER', kind: 'FARGAN',
+          heading: 'Conditioning frames become waveform samples',
+          detail: 'FARGAN converts each 10 ms frame into four 40-sample subframes, or 160 PCM samples.'
+        },
+        {
+          title: 'PLAYBACK', kind: 'Browser',
+          heading: 'The complete WAV crosses the local link',
+          detail: 'Only after synthesis finishes does the endpoint return mono PCM16. The browser checks rate, sample count, and CRC before enabling waveform inspection.'
+        }
+      ],
+      legacy: [
+        {
+          title: 'STORED PHRASE', kind: 'fixed ID',
+          heading: 'A verified stored ID selects the phrase',
+          detail: 'Legacy mode sends one of eight fixed phrase IDs to the board. It does not run the HQ text frontend or claim arbitrary text input.'
+        },
+        {
+          title: 'LEGACY DECODER', kind: 'sanoTTS',
+          heading: 'The legacy sanoTTS path runs on the ESP32',
+          detail: 'Stored Piper IDs enter the established sanoTTS decoder. This path is separate from the HQ duration, acoustic, and FARGAN stack.'
+        },
+        {
+          title: 'WAV OUTPUT', kind: '22.05 kHz',
+          heading: 'The decoder produces legacy PCM',
+          detail: 'The board packages the legacy decoder output as a mono PCM16 WAV at 22.05 kHz.'
+        },
+        {
+          title: 'PLAYBACK', kind: 'Browser',
+          heading: 'The verified WAV reaches native playback',
+          detail: 'The same browser checks protect the returned file before native audio controls and the actual PCM scrubber become available.'
+        }
+      ]
+    };
 
     const formatBytes = value => Number(value).toLocaleString() + ' B';
     const setText = (id, value) => {
@@ -459,6 +1058,86 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       node.textContent = value;
       node.classList.remove('pending');
     };
+
+    function selectPipelineStage(index) {
+      const path = pipelinePaths[mode.value] || pipelinePaths.hq;
+      const stage = path[index];
+      mechanismView.dataset.stage = String(index);
+      for (let i = 0; i < stageButtons.length; i++) {
+        stageButtons[i].dataset.selected = i === index ? 'true' : '';
+        stageButtons[i].setAttribute('aria-pressed', i === index ? 'true' : 'false');
+      }
+      byId('stage-detail-title').textContent = stage.heading;
+      byId('stage-detail').textContent = stage.detail;
+    }
+
+    function renderPipeline(modeId) {
+      const legacy = modeId === 'legacy';
+      const path = pipelinePaths[modeId] || pipelinePaths.hq;
+      byId('pipeline-summary').textContent = legacy
+        ? 'Select any stage to inspect the fixed-ID legacy path running on the board.'
+        : 'Select any stage to inspect the HQ text path running on the board.';
+      for (let i = 0; i < path.length; i++) {
+        byId('stage-title-' + i).textContent = path[i].title;
+        byId('stage-kind-' + i).textContent = path[i].kind;
+      }
+      byId('mechanism-label-0').textContent = legacy ? 'STORED IDs' : 'MODEL IDs';
+      byId('mechanism-label-1').textContent = legacy ? 'SANOTTS STATE' : 'ACOUSTIC FRAMES';
+      byId('mechanism-label-2').textContent = 'PCM SAMPLES';
+      mechanismView.setAttribute('aria-label', legacy
+        ? 'Illustration of stored Piper IDs through sanoTTS synthesis to PCM samples and browser audio; not live stage progress.'
+        : 'Illustration of model IDs through acoustic frames and FARGAN synthesis to browser audio; not live stage progress.');
+      byId('state-work-detail').textContent = legacy ? 'sanoTTS neural' : 'eSpeak-ng + neural';
+      selectPipelineStage(0);
+    }
+
+    const reducedMotion = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    function syncPipelineMotion() {
+      const pageVisible = typeof document.hidden !== 'boolean' || !document.hidden;
+      pipeline.dataset.motion = busy && requestStartedAt !== null && pipelineVisible && pageVisible &&
+        !(reducedMotion && reducedMotion.matches) ? 'running' : '';
+    }
+
+    const clockNow = () => window.performance && typeof window.performance.now === 'function'
+      ? window.performance.now() : Date.now();
+
+    function showRequestElapsed(final) {
+      if (requestStartedAt === null) return;
+      const elapsed = Math.max(0, clockNow() - requestStartedAt);
+      const value = elapsed < 1000 ? Math.round(elapsed) + ' ms'
+        : (elapsed / 1000).toFixed(2) + ' s';
+      requestElapsed.textContent = value + (final ? ' measured' : ' elapsed');
+      return elapsed;
+    }
+
+    function tickRequestClock() {
+      showRequestElapsed(false);
+      if (busy && typeof window.requestAnimationFrame === 'function') {
+        requestFrame = window.requestAnimationFrame(tickRequestClock);
+      }
+    }
+
+    function beginRequestClock() {
+      requestStartedAt = clockNow();
+      requestElapsed.textContent = '0 ms elapsed';
+      byId('pipeline-state').textContent = 'Blocking request open; browser time includes device work and network.';
+      syncPipelineMotion();
+      if (typeof window.requestAnimationFrame === 'function') tickRequestClock();
+    }
+
+    function finishRequestClock(label) {
+      const elapsed = showRequestElapsed(true) || 0;
+      if (requestFrame && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(requestFrame);
+      }
+      requestFrame = null;
+      requestStartedAt = null;
+      byId('pipeline-state').textContent = label;
+      syncPipelineMotion();
+      return elapsed;
+    }
 
     function setState(index) {
       for (let i = 0; i < 3; i++) {
@@ -540,7 +1219,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     function drawWaveform() {
       const width = Math.max(1, Math.round(waveform.getBoundingClientRect().width));
-      const height = 96;
+      const height = 128;
       const scale = Math.min(window.devicePixelRatio || 1, 2);
       waveform.width = Math.round(width * scale);
       waveform.height = Math.round(height * scale);
@@ -583,18 +1262,66 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       if (((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0') !== metrics.pcm_crc32) {
         throw new Error('Device WAV and telemetry checksums differ');
       }
+      waveformSamples = samples;
+      waveformSampleRate = sampleRate;
       waveformPeaks = summarizeWaveform(samples);
       waveformFrame.dataset.ready = '';
+      waveformScrub.max = String(Math.max(0, samples.length - 1));
+      waveformScrub.value = '0';
+      waveformScrub.disabled = false;
       waveformStatus.textContent = samples.length.toLocaleString() + ' samples';
+      scrubReadout.textContent = '0.000 s · sample 0';
       waveform.setAttribute('aria-label', 'Peak-normalized waveform of the latest returned PCM16 WAV, ' + samples.length.toLocaleString() + ' samples.');
       drawWaveform();
     }
 
-    function updatePlayhead() {
-      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-      const progress = duration > 0 ? Math.min(1, audio.currentTime / duration) : 0;
-      waveformPlayhead.style.left = (progress * 100).toFixed(2) + '%';
-      if (!audio.paused && !audio.ended) playheadFrame = requestAnimationFrame(updatePlayhead);
+    function showSample(sample) {
+      if (!waveformSamples || !waveformSampleRate) return;
+      const index = Math.max(0, Math.min(waveformSamples.length - 1, Math.round(sample)));
+      waveformScrub.value = String(index);
+      waveformPlayhead.style.left = (index * 100 / Math.max(1, waveformSamples.length - 1)).toFixed(2) + '%';
+      scrubReadout.textContent = (index / waveformSampleRate).toFixed(3) + ' s · sample ' + index.toLocaleString();
+    }
+
+    function drawPlayheadPosition() {
+      if (waveformSamples && waveformSampleRate) showSample(audio.currentTime * waveformSampleRate);
+    }
+
+    function animatePlayhead() {
+      playheadFrame = null;
+      drawPlayheadPosition();
+      if (!audio.paused && !audio.ended) playheadFrame = requestAnimationFrame(animatePlayhead);
+    }
+
+    function restartPlayhead() {
+      if (playheadFrame) cancelAnimationFrame(playheadFrame);
+      playheadFrame = null;
+      drawPlayheadPosition();
+      if (!audio.paused && !audio.ended) playheadFrame = requestAnimationFrame(animatePlayhead);
+    }
+
+    function clearPreviousAudio() {
+      if (typeof audio.pause === 'function') audio.pause();
+      if (playheadFrame) cancelAnimationFrame(playheadFrame);
+      playheadFrame = null;
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = null;
+      if (typeof audio.removeAttribute === 'function') audio.removeAttribute('src');
+      else audio.src = '';
+      if (typeof audio.load === 'function') audio.load();
+      waveformPeaks = null;
+      waveformSamples = null;
+      waveformSampleRate = 0;
+      delete waveformFrame.dataset.ready;
+      waveformScrub.value = '0';
+      waveformScrub.max = '0';
+      waveformScrub.disabled = true;
+      waveformStatus.textContent = 'Waiting for returned WAV';
+      waveform.setAttribute('aria-label', 'No waveform yet. Waiting for the current synthesis request.');
+      waveformPlayhead.style.left = '0%';
+      scrubReadout.textContent = 'No sample selected';
+      playbackNote.textContent = 'Previous playback cleared for this request.';
+      drawWaveform();
     }
 
     function renderCatalog(data) {
@@ -635,10 +1362,11 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         : 'HQ supports short text, up to 1.84 seconds of generated audio. Start with Hello.';
       byId('text-hint').textContent = legacy ? 'Fixed preset text' : 'Printable English ASCII; shorter inputs work best.';
       renderModel(catalog.models[mode.value]);
+      renderPipeline(mode.value);
       updateTextState();
     }
 
-    function renderMetrics(data) {
+    function renderMetrics(data, browserElapsedMs) {
       renderModel(data.model);
       byId('run-label').textContent = 'Run ' + data.run_id + ': ' + data.phrase;
       setText('internal', formatBytes(data.internal_free_before) + ' before, ' + formatBytes(data.internal_free_after) + ' after');
@@ -646,6 +1374,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       setText('output', Number(data.samples).toLocaleString() + ' samples at ' + Number(data.sample_rate).toLocaleString() + ' Hz');
       setText('duration', (data.audio_ms / 1000).toFixed(3) + ' s');
       setText('wall', (data.elapsed_us / 1000).toFixed(1) + ' ms');
+      setText('browser-wall', browserElapsedMs < 1000 ? Math.round(browserElapsedMs) + ' ms'
+        : (browserElapsedMs / 1000).toFixed(2) + ' s');
       setText('rtf', Number(data.rtf).toFixed(3));
       setText('arena', formatBytes(data.arena_peak) + ' of ' + formatBytes(data.arena_bytes));
       setText('workspace', formatBytes(data.workspace_bytes));
@@ -671,6 +1401,16 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       button.disabled = busy || !catalog || length > 96 || speechText.value.trim().length === 0;
     }
 
+    function revealPipelineOnPhone() {
+      if (typeof window.matchMedia !== 'function' ||
+          !window.matchMedia('(max-width: 959px)').matches ||
+          typeof pipeline.scrollIntoView !== 'function') return;
+      pipeline.scrollIntoView({
+        behavior: reducedMotion && reducedMotion.matches ? 'auto' : 'smooth',
+        block: 'start'
+      });
+    }
+
     mode.addEventListener('change', selectMode);
 
     phrase.addEventListener('change', () => {
@@ -680,6 +1420,17 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     });
 
     speechText.addEventListener('input', updateTextState);
+
+    for (let index = 0; index < stageButtons.length; index++) {
+      stageButtons[index].addEventListener('click', () => selectPipelineStage(index));
+    }
+
+    waveformScrub.addEventListener('input', () => {
+      if (!waveformSamples || !waveformSampleRate) return;
+      const sample = Number(waveformScrub.value);
+      audio.currentTime = sample / waveformSampleRate;
+      showSample(sample);
+    });
 
     button.addEventListener('click', async () => {
       if (busy || !catalog) return;
@@ -697,11 +1448,16 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       }
       const selectedMode = mode.value;
       const phraseId = phrase.value;
+      clearPreviousAudio();
       busy = true;
       updateTextState();
       setState(0);
+      revealPipelineOnPhone();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       setState(1);
+      beginRequestClock();
+      let browserElapsedMs = 0;
+      let wavReceived = false;
       try {
         const response = await fetch(selectedMode === 'legacy' ? '/api/speak?id=' + encodeURIComponent(phraseId) : '/api/speak-text', selectedMode === 'legacy' ? {cache: 'no-store'} : {
           method: 'POST',
@@ -713,6 +1469,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         const run = response.headers.get('X-SNT-Run');
         if (!run) throw new Error('Device response did not include a run identifier');
         const blob = await response.blob();
+        browserElapsedMs = finishRequestClock('WAV received; checking post-run evidence.');
+        wavReceived = true;
         if (blob.size < 45) throw new Error('Device returned an empty or truncated WAV');
         const metricsResponse = await fetch('/api/metrics?run=' + encodeURIComponent(run), {cache: 'no-store'});
         if (!metricsResponse.ok) throw new Error(await readError(metricsResponse));
@@ -724,11 +1482,26 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         audioUrl = URL.createObjectURL(blob);
         audio.src = audioUrl;
-        renderMetrics(metrics);
+        renderMetrics(metrics, browserElapsedMs);
         setState(2);
-        try { await audio.play(); } catch (_) { /* Visible controls remain available. */ }
+        byId('pipeline-state').textContent = 'Verified WAV ready; select any stage to inspect the path.';
+        playbackNote.textContent = 'Verified PCM is ready in native audio controls.';
+        try {
+          await audio.play();
+          playbackNote.textContent = 'Playing the verified returned WAV.';
+        } catch (_) {
+          playbackNote.textContent = 'Autoplay was unavailable. Press play in the native audio controls.';
+        }
       } catch (reason) {
+        if (requestStartedAt !== null) {
+          finishRequestClock('Request ended before a verified WAV was available.');
+        } else if (wavReceived) {
+          byId('pipeline-state').textContent = 'Returned audio did not pass the browser evidence checks.';
+        }
         resetState();
+        waveformStatus.textContent = 'No verified WAV from this request';
+        waveform.setAttribute('aria-label', 'No verified waveform. The synthesis request failed.');
+        playbackNote.textContent = 'Fix the error and synthesize again.';
         showError(reason && reason.message ? reason.message : 'Synthesis failed');
       } finally {
         busy = false;
@@ -742,12 +1515,47 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       .catch(reason => showError(reason.message));
 
     audio.addEventListener('play', () => {
-      if (playheadFrame) cancelAnimationFrame(playheadFrame);
-      updatePlayhead();
+      restartPlayhead();
+      playbackNote.textContent = 'Playing the verified returned WAV.';
     });
-    audio.addEventListener('pause', updatePlayhead);
-    audio.addEventListener('seeked', updatePlayhead);
+    audio.addEventListener('pause', () => {
+      restartPlayhead();
+      if (waveformSamples && !audio.ended) playbackNote.textContent = 'Playback paused. Press play to continue.';
+    });
+    audio.addEventListener('seeked', drawPlayheadPosition);
+    audio.addEventListener('timeupdate', drawPlayheadPosition);
+    audio.addEventListener('ended', () => {
+      restartPlayhead();
+      playbackNote.textContent = 'Playback finished. Drag the PCM scrubber or press play again.';
+    });
     window.addEventListener('resize', drawWaveform);
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', syncPipelineMotion);
+    }
+    if (reducedMotion) {
+      const motionChange = () => syncPipelineMotion();
+      if (typeof reducedMotion.addEventListener === 'function') {
+        reducedMotion.addEventListener('change', motionChange);
+      } else if (typeof reducedMotion.addListener === 'function') {
+        reducedMotion.addListener(motionChange);
+      }
+    }
+    if (typeof window.matchMedia === 'function') {
+      const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+      if (typeof colorScheme.addEventListener === 'function') {
+        colorScheme.addEventListener('change', drawWaveform);
+      } else if (typeof colorScheme.addListener === 'function') {
+        colorScheme.addListener(drawWaveform);
+      }
+    }
+    if (typeof window.IntersectionObserver === 'function') {
+      const observer = new window.IntersectionObserver(entries => {
+        pipelineVisible = entries[0] ? entries[0].isIntersecting : true;
+        syncPipelineMotion();
+      }, {threshold: .05});
+      observer.observe(pipeline);
+    }
+    renderPipeline('hq');
     requestAnimationFrame(drawWaveform);
   </script>
 </body>

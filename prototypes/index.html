@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0b">
+  <title>Sound Sculpture — ESP32 TTS prototype</title>
+  <link rel="stylesheet" href="/assets/common.css">
+  <style>
+    /*
+      THESIS: Recorded speech becomes an object you can walk around; this rejects the familiar dashboard of charts.
+      OWN-WORLD: A neutral optical plinth, cast relief, etched rules, and one precise green scan plane; material contrast follows the room's display setting.
+      STORY: Record on the ESP32, watch an illustrative reconstruction, then rotate, inspect, seek, and audition the PCM-derived terrain.
+      FIRST VIEWPORT: The sculpture owns nearly the full screen; provenance floats above it and playback forms a low physical console below.
+      FORM: Experience-mode spectral inspection table, the brief-selected direction; tightly staged as one artifact with controls at its edge.
+    */
+    :root {
+      color-scheme: dark;
+      --ink: #0b0d0b;
+      --stage: #111411;
+      --chalk: #f1f1e8;
+      --muted: #aeb5ac;
+      --rule: #343a34;
+      --green: #79f297;
+      --green-ink: #092411;
+      --paper: #e9e9df;
+      --paper-ink: #101310;
+      --danger: #ff8e82;
+      --scene-floor: #1a1e1a;
+      --scene-rule: #4b534b;
+      --scene-ridge: rgba(12, 16, 12, .40);
+      --scene-cross: rgba(20, 25, 20, .25);
+      --scene-plane: rgba(121, 242, 151, .15);
+      --scene-axis: #aeb5ac;
+      --scene-axis-rule: #6a7169;
+      --scene-side-low: #5d645d;
+      --scene-side-high: #70776e;
+      --scene-cast-1: #7b8179;
+      --scene-cast-2: #93988e;
+      --scene-cast-3: #aaafa4;
+      --scene-cast-4: #c2c5ba;
+      --scene-cast-5: #d9dbd0;
+      --scene-cast-6: #f0f0e7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--chalk);
+      overflow-x: hidden;
+    }
+    button, select, input { font: inherit; }
+    button, select { min-height: 42px; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible, a:focus-visible {
+      outline: 3px solid var(--green);
+      outline-offset: 3px;
+    }
+    [hidden] { display: none !important; }
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .shell {
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto minmax(430px, 1fr) auto;
+    }
+    .masthead {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 clamp(16px, 3vw, 42px);
+      border-bottom: 1px solid var(--rule);
+      background: var(--ink);
+      position: relative;
+      z-index: 3;
+    }
+    .identity {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      min-width: 0;
+    }
+    .identity strong { font-size: 15px; letter-spacing: -.01em; white-space: nowrap; }
+    .prototype-tag, .spec-label {
+      font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .prototype-tag { color: var(--green); }
+    .variant-nav { display: flex; align-items: center; gap: 6px; }
+    .variant-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 9px 11px;
+      border-bottom: 2px solid transparent;
+    }
+    .variant-nav a:hover { color: var(--chalk); }
+    .variant-nav a[aria-current="page"] { color: var(--chalk); border-color: var(--green); }
+    .scene-wrap {
+      min-height: 0;
+      position: relative;
+      isolation: isolate;
+      background: var(--stage);
+      border-bottom: 1px solid var(--rule);
+    }
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 430px;
+      touch-action: none;
+      cursor: grab;
+    }
+    #scene.inspecting { cursor: crosshair; }
+    #scene:active { cursor: grabbing; }
+    .scene-meta {
+      position: absolute;
+      top: clamp(16px, 3vw, 34px);
+      left: clamp(16px, 3vw, 42px);
+      max-width: min(340px, calc(100% - 32px));
+      pointer-events: none;
+    }
+    .scene-meta h1 {
+      margin: 4px 0 7px;
+      max-width: 9ch;
+      color: var(--chalk);
+      font-size: clamp(31px, 4.8vw, 66px);
+      line-height: .9;
+      letter-spacing: -.035em;
+      font-weight: 680;
+      text-wrap: balance;
+    }
+    .scene-meta p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .scene-meta .boundary { color: var(--chalk); margin-top: 9px; }
+    .phase-rail {
+      position: absolute;
+      top: clamp(18px, 3vw, 36px);
+      right: clamp(16px, 3vw, 42px);
+      text-align: right;
+      pointer-events: none;
+    }
+    #status { color: var(--green); font-size: 12px; font-weight: 700; }
+    #stage { display: block; margin-top: 5px; color: var(--chalk); font-size: 11px; }
+    #phase-description { display: block; max-width: 30ch; margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .view-tools {
+      position: absolute;
+      right: clamp(14px, 2.2vw, 30px);
+      bottom: 18px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      padding: 5px;
+      background: #181c18;
+      border: 1px solid #454c45;
+      border-radius: 12px;
+    }
+    .view-tools button {
+      min-height: 36px;
+      padding: 0 11px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .view-tools button:hover { color: var(--chalk); background: #272c27; }
+    .view-tools button[aria-pressed="true"] { color: var(--green-ink); background: var(--green); }
+    .view-tools .zoom { width: 36px; padding: 0; font-size: 17px; }
+    #slice-readout {
+      position: absolute;
+      left: clamp(16px, 3vw, 42px);
+      bottom: 22px;
+      color: var(--chalk);
+      font: 600 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      pointer-events: none;
+    }
+    #slice-readout span { color: var(--green); }
+    .console {
+      background: var(--paper);
+      color: var(--paper-ink);
+      padding: 14px clamp(16px, 3vw, 42px) calc(14px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: minmax(265px, .75fr) minmax(380px, 1.65fr) minmax(230px, .8fr);
+      align-items: center;
+      gap: clamp(16px, 3vw, 40px);
+    }
+    .record-cluster { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 13px; }
+    #run {
+      min-height: 52px;
+      padding: 0 20px;
+      border: 1px solid #2d6f3d;
+      border-radius: 12px;
+      background: var(--green);
+      color: var(--green-ink);
+      font-weight: 750;
+      box-shadow: 0 5px 14px rgba(18, 33, 20, .22);
+    }
+    #run:hover { background: #91f5a8; }
+    #run:active { transform: translateY(1px); box-shadow: 0 2px 8px rgba(18, 33, 20, .2); }
+    .record-copy { min-width: 0; }
+    .record-copy strong { display: block; font-size: 13px; }
+    .record-copy small { display: block; margin-top: 4px; color: #4e584f; line-height: 1.35; }
+    .transport { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; align-items: center; gap: 12px; }
+    .transport-buttons { display: flex; gap: 6px; }
+    .secondary {
+      border: 1px solid #979d96;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--paper-ink);
+      padding: 0 12px;
+      font-weight: 650;
+    }
+    .secondary:hover { background: #d8d9cf; }
+    .scrubber { min-width: 0; }
+    #scrub { width: 100%; accent-color: #174c27; }
+    .timecode {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+      color: #3f473f;
+      font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .playback-options { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; }
+    .playback-options label { color: #3f473f; font-size: 11px; }
+    #speed {
+      border: 1px solid #969d95;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--paper-ink);
+      padding: 0 28px 0 10px;
+    }
+    .motion-toggle { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+    #evidence { color: #303730; font: 600 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #error { margin: 0; color: #9d1e16; font-size: 12px; }
+    @media (max-width: 900px) {
+      .console { grid-template-columns: 1fr 1.5fr; }
+      .playback-options { grid-column: 1 / -1; grid-template-columns: auto auto 1fr; }
+      #evidence { text-align: right; }
+    }
+    @media (max-width: 640px) {
+      .shell { grid-template-rows: auto minmax(410px, 58dvh) auto; }
+      .masthead { height: 52px; padding-inline: 14px; }
+      .identity { gap: 8px; }
+      .identity strong { font-size: 13px; }
+      .prototype-tag { font-size: 8px; }
+      .variant-nav a { padding: 8px 7px; font-size: 12px; }
+      #scene { min-height: 410px; }
+      .scene-meta h1 { font-size: 36px; }
+      .scene-meta p { max-width: 27ch; }
+      .phase-rail { top: auto; right: auto; left: 16px; bottom: 53px; text-align: left; }
+      #phase-description { display: none; }
+      .view-tools { right: 10px; bottom: 10px; gap: 2px; }
+      .view-tools button { padding-inline: 8px; font-size: 11px; }
+      .view-tools .zoom { width: 30px; }
+      #slice-readout { bottom: 16px; max-width: 120px; }
+      .console { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px; }
+      .record-cluster { grid-template-columns: 1fr; }
+      #run { width: 100%; }
+      .transport { grid-template-columns: auto minmax(80px, 1fr); }
+      .transport > output { display: none; }
+      .playback-options { grid-template-columns: auto auto; }
+      #evidence { grid-column: 1 / -1; text-align: left; }
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --ink: #f1f1ea;
+        --stage: #dedfd7;
+        --chalk: #131713;
+        --muted: #4b554b;
+        --rule: #b8bdb5;
+        --green: #176b31;
+        --green-ink: #f4fff5;
+        --paper: #fafaf5;
+        --paper-ink: #101310;
+        --scene-floor: #c9cbc4;
+        --scene-rule: #848b82;
+        --scene-ridge: rgba(226, 229, 221, .44);
+        --scene-cross: rgba(232, 234, 228, .30);
+        --scene-plane: rgba(23, 107, 49, .16);
+        --scene-axis: #333b33;
+        --scene-axis-rule: #606860;
+        --scene-side-low: #2f352f;
+        --scene-side-high: #393f39;
+        --scene-cast-1: #3e443e;
+        --scene-cast-2: #4d544d;
+        --scene-cast-3: #5d645c;
+        --scene-cast-4: #70776e;
+        --scene-cast-5: #858b81;
+        --scene-cast-6: #9ba096;
+      }
+      .view-tools { background: #eff0e9; border-color: #969d94; }
+      .view-tools button:hover { background: #d2d5cd; }
+      .view-tools button[aria-pressed="true"] { color: #f4fff5; }
+      #run:hover { background: #24803d; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body data-variant="sculpture">
+  <div class="shell">
+    <header class="masthead">
+      <div class="identity">
+        <strong>ESP32 / TTS</strong>
+        <span class="prototype-tag">Recorded prototype</span>
+      </div>
+      <nav class="variant-nav" aria-label="Prototype variants">
+        <a href="/loom/">Voice Loom</a>
+        <a href="/sculpture/" aria-current="page">Sound Sculpture</a>
+      </nav>
+    </header>
+
+    <main class="scene-wrap">
+      <canvas id="scene" tabindex="0" aria-label="Interactive three-dimensional spectral terrain" aria-describedby="scene-description"></canvas>
+      <p id="scene-description" class="visually-hidden">A rotatable relief whose height maps normalized energy from 96 time slices and 32 relative frequency bins computed from the captured PCM audio. Use Rotate or Inspect mode. Arrow keys rotate or select slices; plus and minus zoom; Enter auditions the selected slice.</p>
+      <div class="scene-meta">
+        <span class="spec-label">PCM terrain · 96 × 32</span>
+        <h1>Sound Sculpture</h1>
+        <p>Drag to rotate. Pinch or scroll to zoom. Choose Inspect, then drag across a slice to seek.</p>
+        <p class="boundary">Relief from recorded PCM. Build animation is an illustrative replay.</p>
+      </div>
+      <div class="phase-rail">
+        <output id="status" role="status">RECORDED FIXTURE READY</output>
+        <output id="stage">WAV READY</output>
+        <output id="phase-description">Captured audio is available for playback and inspection.</output>
+      </div>
+      <output id="slice-readout" aria-live="polite">VIEW <span>ROTATE</span></output>
+      <div class="view-tools" aria-label="Sculpture view controls">
+        <button id="mode-rotate" type="button" aria-pressed="true">Rotate</button>
+        <button id="mode-inspect" type="button" aria-pressed="false">Inspect</button>
+        <button id="zoom-out" class="zoom" type="button" aria-label="Zoom out">−</button>
+        <button id="zoom-in" class="zoom" type="button" aria-label="Zoom in">+</button>
+        <button id="reset-view" type="button">Reset</button>
+      </div>
+    </main>
+
+    <section class="console" aria-label="Recording and playback">
+      <div class="record-cluster">
+        <button id="run" type="button">Replay synthesis</button>
+        <div class="record-copy">
+          <strong>“Hello.”</strong>
+          <small>Captured on ESP32-S3. The phone or Mac is only the display and speaker.</small>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="transport-buttons">
+          <button id="play" class="secondary" type="button" aria-label="Play captured WAV">Play</button>
+          <button id="restart" class="secondary" type="button">Restart</button>
+          <button id="audition" class="secondary" type="button">Audition slice</button>
+        </div>
+        <div class="scrubber">
+          <label class="visually-hidden" for="scrub">Playback position</label>
+          <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
+          <div class="timecode"><output id="position">0:00.000</output><output id="duration">0:00.000</output></div>
+        </div>
+        <output id="elapsed">—</output>
+      </div>
+
+      <div class="playback-options">
+        <label for="speed">Replay speed</label>
+        <select id="speed">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+        </select>
+        <label class="motion-toggle"><input id="motion" type="checkbox" checked> Allow motion</label>
+        <output id="evidence">Captured PCM spectrum · relative bins</output>
+        <p id="error" role="alert" hidden></p>
+      </div>
+    </section>
+  </div>
+
+  <script src="/assets/player.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+    const qs = (id) => document.getElementById(id);
+
+    window.createPrototypeView = (canvas, controls) => {
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const lightTheme = window.matchMedia('(prefers-color-scheme: light)');
+      const rotateButton = qs('mode-rotate');
+      const inspectButton = qs('mode-inspect');
+      const sliceReadout = qs('slice-readout');
+      const listeners = [];
+      const pointers = new Map();
+      const initial = { yaw: -0.56, pitch: 0.52, zoom: 1 };
+      let yaw = initial.yaw;
+      let pitch = initial.pitch;
+      let zoom = initial.zoom;
+      let velocityX = 0;
+      let velocityY = 0;
+      let mode = 'rotate';
+      let lastState = null;
+      let lastPointer = null;
+      let pointerStart = null;
+      let pinchDistance = 0;
+      let moved = false;
+      let selectedIndex = -1;
+      let selectedSeconds = 0;
+      let projectedSlices = [];
+      let sampleFrames = 48;
+      let reducedMotion = false;
+
+      const on = (node, event, fn, options) => {
+        node.addEventListener(event, fn, options);
+        listeners.push(() => node.removeEventListener(event, fn, options));
+      };
+
+      const setMode = (next) => {
+        mode = next;
+        rotateButton.setAttribute('aria-pressed', String(next === 'rotate'));
+        inspectButton.setAttribute('aria-pressed', String(next === 'inspect'));
+        canvas.classList.toggle('inspecting', next === 'inspect');
+        sliceReadout.innerHTML = next === 'rotate'
+          ? 'VIEW <span>ROTATE</span>'
+          : selectedIndex < 0 ? 'VIEW <span>INSPECT</span>' : sliceReadout.innerHTML;
+        controls.invalidate();
+      };
+
+      const reset = () => {
+        yaw = initial.yaw;
+        pitch = initial.pitch;
+        zoom = initial.zoom;
+        velocityX = velocityY = 0;
+        controls.invalidate();
+      };
+
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+        const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { width: canvas.clientWidth, height: canvas.clientHeight };
+      };
+
+      const fallbackEnergy = (frame, bin, frames, bins) => {
+        const t = frame / Math.max(1, frames - 1);
+        const f = bin / Math.max(1, bins - 1);
+        const syllable = Math.exp(-Math.pow((t - .45) * 3.5, 2));
+        const onset = .52 * Math.exp(-Math.pow((t - .15) * 8, 2));
+        const formantA = Math.exp(-Math.pow((f - (.22 + .05 * Math.sin(t * 8))) * 8, 2));
+        const formantB = .68 * Math.exp(-Math.pow((f - (.57 - .08 * t)) * 9, 2));
+        return clamp((syllable + onset) * (formantA + formantB) * .78, 0, 1);
+      };
+
+      const energyAt = (state, frame, bin, frames, bins) => {
+        const signal = state && state.signal;
+        if (!signal || !signal.spectrum || !signal.spectrum.length) return fallbackEnergy(frame, bin, frames, bins);
+        const sourceFrames = signal.spectrumFrames || 96;
+        const sourceBins = signal.spectrumBins || 32;
+        const sf = Math.round(frame / Math.max(1, frames - 1) * (sourceFrames - 1));
+        const sb = Math.round(bin / Math.max(1, bins - 1) * (sourceBins - 1));
+        return clamp(Number(signal.spectrum[sf * sourceBins + sb]) || 0, 0, 1);
+      };
+
+      const inspectAt = (clientX, clientY, audition) => {
+        if (!lastState || lastState.phase !== 'ready' || !projectedSlices.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        let closest = 0;
+        let closestDistance = Infinity;
+        projectedSlices.forEach((slice, index) => {
+          slice.forEach((point) => {
+            const distance = Math.hypot(point.x - x, point.y - y);
+            if (distance < closestDistance) {
+              closestDistance = distance;
+              closest = index;
+            }
+          });
+        });
+        selectedIndex = closest;
+        selectedSeconds = (closest / Math.max(1, projectedSlices.length - 1)) * (lastState.duration || 0);
+        sliceReadout.innerHTML = `SLICE <span>${String(closest + 1).padStart(2, '0')} / ${projectedSlices.length} · ${selectedSeconds.toFixed(3)} s</span>`;
+        controls.seek(selectedSeconds, false);
+        if (audition) controls.audition(selectedSeconds);
+        controls.invalidate();
+      };
+
+      on(rotateButton, 'click', () => setMode('rotate'));
+      on(inspectButton, 'click', () => setMode('inspect'));
+      on(qs('reset-view'), 'click', reset);
+      on(qs('zoom-in'), 'click', () => { zoom = clamp(zoom * 1.13, .68, 1.72); controls.invalidate(); });
+      on(qs('zoom-out'), 'click', () => { zoom = clamp(zoom / 1.13, .68, 1.72); controls.invalidate(); });
+      on(lightTheme, 'change', () => controls.invalidate());
+      on(canvas, 'wheel', (event) => {
+        event.preventDefault();
+        zoom = clamp(zoom * Math.exp(-event.deltaY * .001), .68, 1.72);
+        controls.invalidate();
+      }, { passive: false });
+      on(canvas, 'pointerdown', (event) => {
+        canvas.setPointerCapture(event.pointerId);
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        lastPointer = { x: event.clientX, y: event.clientY };
+        pointerStart = { x: event.clientX, y: event.clientY };
+        moved = false;
+        velocityX = velocityY = 0;
+        if (pointers.size === 2) {
+          const pair = [...pointers.values()];
+          pinchDistance = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
+        }
+      });
+      on(canvas, 'pointermove', (event) => {
+        if (!pointers.has(event.pointerId)) return;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (pointers.size === 2) {
+          const pair = [...pointers.values()];
+          const distance = Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
+          if (pinchDistance > 0) zoom = clamp(zoom * (distance / pinchDistance), .68, 1.72);
+          pinchDistance = distance;
+          moved = true;
+        } else if (lastPointer) {
+          const dx = event.clientX - lastPointer.x;
+          const dy = event.clientY - lastPointer.y;
+          moved ||= Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 5;
+          if (mode === 'rotate') {
+            yaw += dx * .008;
+            pitch = clamp(pitch + dy * .006, .16, 1.04);
+            velocityX = dx * .006;
+            velocityY = dy * .004;
+          } else {
+            inspectAt(event.clientX, event.clientY, false);
+          }
+        }
+        lastPointer = { x: event.clientX, y: event.clientY };
+        controls.invalidate();
+      });
+      const endPointer = (event) => {
+        if (pointers.has(event.pointerId) && pointers.size === 1 && !moved) inspectAt(event.clientX, event.clientY, false);
+        pointers.delete(event.pointerId);
+        pinchDistance = 0;
+        lastPointer = pointers.size ? [...pointers.values()][0] : null;
+        if (reducedMotion) velocityX = velocityY = 0;
+        controls.invalidate();
+      };
+      on(canvas, 'pointerup', endPointer);
+      on(canvas, 'pointercancel', endPointer);
+      on(canvas, 'dblclick', (event) => { if (mode === 'inspect') inspectAt(event.clientX, event.clientY, true); });
+      on(canvas, 'keydown', (event) => {
+        let handled = true;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          const direction = event.key === 'ArrowLeft' ? -1 : 1;
+          if (mode === 'inspect' && lastState && lastState.phase === 'ready') {
+            selectedIndex = clamp((selectedIndex < 0 ? 0 : selectedIndex) + direction, 0, Math.max(0, sampleFrames - 1));
+            selectedSeconds = selectedIndex / Math.max(1, sampleFrames - 1) * (lastState.duration || 0);
+            sliceReadout.innerHTML = `SLICE <span>${String(selectedIndex + 1).padStart(2, '0')} / ${sampleFrames} · ${selectedSeconds.toFixed(3)} s</span>`;
+            controls.seek(selectedSeconds, false);
+          } else yaw += direction * .08;
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          pitch = clamp(pitch + (event.key === 'ArrowUp' ? -.06 : .06), .16, 1.04);
+        } else if (event.key === '+' || event.key === '=') zoom = clamp(zoom * 1.1, .68, 1.72);
+        else if (event.key === '-') zoom = clamp(zoom / 1.1, .68, 1.72);
+        else if (event.key === 'Enter' && mode === 'inspect' && selectedIndex >= 0) controls.audition(selectedSeconds);
+        else if (event.key === 'Home') reset();
+        else handled = false;
+        if (handled) { event.preventDefault(); controls.invalidate(); }
+      });
+
+      const draw = (state) => {
+        lastState = state;
+        reducedMotion = !!state.reducedMotion;
+        if (!pointers.size && !reducedMotion && (Math.abs(velocityX) > .0008 || Math.abs(velocityY) > .0008)) {
+          yaw += velocityX;
+          pitch = clamp(pitch + velocityY, .16, 1.04);
+          velocityX *= .86;
+          velocityY *= .86;
+        } else if (!pointers.size) velocityX = velocityY = 0;
+
+        const size = resize();
+        const width = size.width;
+        const height = size.height;
+        const css = getComputedStyle(canvas);
+        const color = (name) => css.getPropertyValue(name).trim();
+        const accent = color('--green');
+        ctx.fillStyle = color('--stage');
+        ctx.fillRect(0, 0, width, height);
+
+        sampleFrames = width < 650 ? 42 : 58;
+        const bins = width < 650 ? 21 : 27;
+        const unit = Math.min(width / 4.35, height / 3.25) * zoom;
+        const center = { x: width * .54, y: height * (width < 650 ? .60 : .56) };
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch);
+        const sinP = Math.sin(pitch);
+        const project = (point) => {
+          const rx = point.x * cosY - point.z * sinY;
+          const rz = point.x * sinY + point.z * cosY;
+          const ry = point.y * cosP - rz * sinP;
+          const depth = point.y * sinP + rz * cosP;
+          const perspective = 4.8 / (4.8 + depth);
+          return { x: center.x + rx * unit * perspective, y: center.y - ry * unit * perspective, depth };
+        };
+        const world = (frame, bin, energy) => ({
+          x: (frame / (sampleFrames - 1) - .5) * 3.15,
+          y: -.37 + energy * 1.27,
+          z: (bin / (bins - 1) - .5) * 1.88
+        });
+
+        let reveal = sampleFrames - 1;
+        if (state.phase === 'working') reveal = clamp((state.progress || 0) * (sampleFrames - 1), .3, sampleFrames - 1);
+        const heights = Array.from({ length: sampleFrames }, (_, frame) =>
+          Array.from({ length: bins }, (_, bin) => {
+            const gate = state.phase === 'working' ? clamp(reveal - frame + 1, 0, 1) : 1;
+            return energyAt(state, frame, bin, sampleFrames, bins) * gate;
+          })
+        );
+        const points = heights.map((row, frame) => row.map((energy, bin) => project(world(frame, bin, energy))));
+        projectedSlices = points;
+
+        const floor = [world(0, 0, 0), world(sampleFrames - 1, 0, 0), world(sampleFrames - 1, bins - 1, 0), world(0, bins - 1, 0)].map(project);
+        ctx.beginPath();
+        floor.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+        ctx.closePath();
+        ctx.fillStyle = color('--scene-floor');
+        ctx.fill();
+        ctx.strokeStyle = color('--scene-rule');
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const faces = [];
+        const addFace = (corners, light, side = false) => faces.push({
+          corners,
+          depth: corners.reduce((sum, point) => sum + point.depth, 0) / corners.length,
+          light,
+          side
+        });
+        for (let frame = 0; frame < sampleFrames - 1; frame += 1) {
+          for (let bin = 0; bin < bins - 1; bin += 1) {
+            const corners = [points[frame][bin], points[frame + 1][bin], points[frame + 1][bin + 1], points[frame][bin + 1]];
+            const average = (heights[frame][bin] + heights[frame + 1][bin] + heights[frame + 1][bin + 1] + heights[frame][bin + 1]) / 4;
+            const slopeX = heights[frame + 1][bin] - heights[frame][bin];
+            const slopeZ = heights[frame][bin + 1] - heights[frame][bin];
+            addFace(corners, clamp(.44 + average * .34 - slopeX * .7 - slopeZ * .28, 0, .99));
+          }
+          [0, bins - 1].forEach((bin) => addFace([
+            points[frame][bin], points[frame + 1][bin],
+            project(world(frame + 1, bin, 0)), project(world(frame, bin, 0))
+          ], bin ? .28 : .38, true));
+        }
+        for (let bin = 0; bin < bins - 1; bin += 1) {
+          [0, sampleFrames - 1].forEach((frame) => addFace([
+            points[frame][bin], points[frame][bin + 1],
+            project(world(frame, bin + 1, 0)), project(world(frame, bin, 0))
+          ], frame ? .31 : .4, true));
+        }
+        faces.sort((a, b) => b.depth - a.depth);
+        const plaster = [1, 2, 3, 4, 5, 6].map((index) => color(`--scene-cast-${index}`));
+        faces.forEach((face) => {
+          ctx.beginPath();
+          face.corners.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+          ctx.closePath();
+          ctx.fillStyle = face.side
+            ? color(face.light < .35 ? '--scene-side-low' : '--scene-side-high')
+            : plaster[Math.min(plaster.length - 1, Math.floor(face.light * plaster.length))];
+          ctx.fill();
+        });
+
+        ctx.lineWidth = width < 650 ? .55 : .7;
+        ctx.strokeStyle = color('--scene-ridge');
+        for (let frame = 0; frame < sampleFrames; frame += 2) {
+          ctx.beginPath();
+          points[frame].forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+          ctx.stroke();
+        }
+        ctx.strokeStyle = color('--scene-cross');
+        for (let bin = 0; bin < bins; bin += 4) {
+          ctx.beginPath();
+          points.forEach((row, index) => index ? ctx.lineTo(row[bin].x, row[bin].y) : ctx.moveTo(row[bin].x, row[bin].y));
+          ctx.stroke();
+        }
+
+        let planeRatio = null;
+        if (state.phase === 'working') planeRatio = reveal / (sampleFrames - 1);
+        else if (state.phase === 'ready' && state.duration > 0) planeRatio = clamp((state.position || 0) / state.duration, 0, 1);
+        if (planeRatio !== null) {
+          const frameFloat = planeRatio * (sampleFrames - 1);
+          const frame = clamp(Math.round(frameFloat), 0, sampleFrames - 1);
+          const plane = [world(frame, 0, 0), world(frame, bins - 1, 0), world(frame, bins - 1, 1.17), world(frame, 0, 1.17)].map(project);
+          ctx.beginPath();
+          plane.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+          ctx.closePath();
+          ctx.fillStyle = color('--scene-plane');
+          ctx.fill();
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 1.35;
+          ctx.stroke();
+        }
+
+        if (selectedIndex >= 0 && state.phase === 'ready') {
+          const row = points[clamp(selectedIndex, 0, points.length - 1)];
+          ctx.beginPath();
+          row.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = color('--scene-axis');
+        ctx.strokeStyle = color('--scene-axis-rule');
+        ctx.lineWidth = 1;
+        const axis = (a, b, label, align) => {
+          const start = project(a);
+          const end = project(b);
+          ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+          ctx.textAlign = align || 'left';
+          ctx.fillText(label, end.x + (align === 'right' ? -6 : 6), end.y - 5);
+        };
+        axis({ x: -1.58, y: -.43, z: 1.08 }, { x: 1.58, y: -.43, z: 1.08 }, `TIME 0—${(state.duration || 0).toFixed(2)} s`, 'left');
+        axis({ x: -1.72, y: -.43, z: -.94 }, { x: -1.72, y: -.43, z: .94 }, 'RELATIVE BIN 0—31', 'right');
+        axis({ x: -1.72, y: -.37, z: .94 }, { x: -1.72, y: .90, z: .94 }, 'NORMALIZED ENERGY 0—1', 'right');
+
+        const settling = !pointers.size && !reducedMotion && (Math.abs(velocityX) > .0008 || Math.abs(velocityY) > .0008);
+        return settling;
+      };
+
+      return {
+        draw,
+        destroy() { listeners.splice(0).forEach((remove) => remove()); }
+      };
+    };
+  })();
+  </script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

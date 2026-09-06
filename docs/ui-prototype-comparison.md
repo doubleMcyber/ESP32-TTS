@@ -76,3 +76,21 @@ git diff --check
 
 Visual review must use the actual bound preview URL. A fake AudioContext test
 covers playback state transitions; it cannot establish physical iPhone latency.
+
+## Verification on 2026-09-06
+
+The player test and existing host UI test passed. Independent runtime review
+covered cancellation during audio activation, repeated seek, slice endpoints
+across speed changes, preserved browser navigation state, error recovery and
+cleanup. The three calculated-time assertions use a user-approved tolerance
+below one nanosecond; fixture integrity checks remain exact.
+
+Native Safari review used the comparison server on port 8766. Both 390-by-844
+layouts were inspected and corrected. Both replays completed. Loom marking,
+reduced motion and audition, plus Sculpture inspection, rotation, zoom and
+restart were exercised. A Loom audition advanced from 0.782875 to 1.202875
+seconds, its intended 0.42-second slice. Desktop Loom was also inspected.
+
+Physical iPhone touch/audio latency and access from the phone have not yet been
+verified. Light-mode visual review remains open after Web Inspector clipboard
+timeouts. The implemented themes follow the system preference.

@@ -130,6 +130,7 @@
       this.playing = false;
       this.segmentEnd = null;
       this.nativeTimer = null;
+      this.operation = 0;
     }
 
     load(signal, audioUrl) {
@@ -195,11 +196,18 @@
 
     async play(offset = this.offset, segmentSeconds = null) {
       if (!this.signal) throw new Error('The verified recording is not loaded yet.');
-      await this.activate();
+      const operation = ++this.operation;
+      try {
+        await this.activate();
+      } catch (error) {
+        if (operation !== this.operation) return;
+        throw error;
+      }
+      if (operation !== this.operation) return;
       const duration = this.signal.duration;
       offset = Math.max(0, Math.min(duration, Number(offset) || 0));
       if (offset >= duration) offset = 0;
-      this.pause();
+      this._pause();
       this.offset = offset;
       this.segmentEnd = segmentSeconds == null ? null : Math.min(duration, offset + segmentSeconds);
       if (this.native) {
@@ -207,6 +215,7 @@
         this.native.playbackRate = this.rate;
         this.playing = true;
         await this.native.play();
+        if (operation !== this.operation) return;
         if (this.segmentEnd != null && typeof this.host.setTimeout === 'function') {
           this.nativeTimer = this.host.setTimeout(() => {
             if (!this.playing) return;
@@ -245,7 +254,7 @@
       this.onChange();
     }
 
-    pause() {
+    _pause() {
       if (this.playing) this.offset = this.currentPosition();
       this.playing = false;
       this.segmentEnd = null;
@@ -257,6 +266,11 @@
       if (this.native && !this.native.paused) this.native.pause();
       this.onChange();
       return this.offset;
+    }
+
+    pause() {
+      this.operation++;
+      return this._pause();
     }
 
     seek(seconds, shouldPlay = false) {
@@ -274,13 +288,15 @@
 
     setRate(rate) {
       rate = Number(rate);
-      if (rate !== 1 && rate !== 2) return;
+      if (rate !== 1 && rate !== 2) return Promise.resolve();
       const wasPlaying = this.playing;
       const position = this.currentPosition();
+      const segmentEnd = this.segmentEnd;
       this.pause();
       this.rate = rate;
       if (this.native) this.native.playbackRate = rate;
-      const resumed = wasPlaying ? this.play(position) : Promise.resolve();
+      const sliceSeconds = segmentEnd == null ? null : Math.max(0, segmentEnd - position);
+      const resumed = wasPlaying ? this.play(position, sliceSeconds) : Promise.resolve();
       this.onChange();
       return resumed;
     }

@@ -1387,3 +1387,36 @@ checks and independent finish review, then push and provide both test links.
 The original checkout remains on `improvements/hq-speed-experiments` with the
 user's existing DESIGN.md modification preserved. Claude CLI login was probed
 outside the sandbox and was absent, so native implementation agents were used.
+
+## 2026-09-06: UI comparison resumed and verified locally
+
+The user resumed the comparison and approved a one-nanosecond tolerance for
+calculated-time assertions in the new player test. Three assertions now use
+that tolerance; expected times, sample counts, checksums, and existing tests
+remain unchanged. The player and existing host UI tests pass.
+
+Independent review reproduced and verified fixes for stale asynchronous play
+requests, audition endpoints when changing speed, persisted page navigation,
+and sculpture taps seeking in Rotate mode. Status now follows playing, paused,
+and finished states. The complete firmware identifier and loaded duration are
+visible. The PCM fixture matches the original physical capture byte-for-byte.
+
+Native Safari at port 8766 was used for desktop Loom and both 390-by-844 phone
+layouts. Browser review found and fixed overlapping Loom status, hidden mobile
+audition/motion controls, and overflowing Sculpture transport controls. Both
+replays reached completion. Loom reduced-motion replay, marking and a 0.42-second
+audition worked; Sculpture inspection, rotation, zoom and restart worked.
+Physical iPhone touch latency, audible onset and LAN reachability remain for
+the user to verify. Light-theme browser inspection was not completed after
+Web Inspector clipboard timeouts; no system settings were changed.
+
+The owned preview server runs from `common/` on `0.0.0.0:8766`, serving the
+two variant worktrees. Its log is
+`/private/tmp/esp32-ui-variants-20260906/preview.log`. The observed Mac address
+changed to `172.20.10.3`; recheck it when resuming. Port 8765 was left alone.
+The remote was verified private with ADMIN access as `doubleMcyber`.
+
+The common fixes and shared files are ready for integration into
+`prototypes/voice-loom` and `prototypes/sound-sculpture`, followed by normal
+feature-branch pushes. These remain recorded comparison prototypes, not live
+inference telemetry. Firmware and model files were not modified by this task.

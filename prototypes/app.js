@@ -113,6 +113,14 @@
     nodes.restart.disabled = !ready;
     nodes.audition.disabled = !ready;
     nodes.scrub.disabled = !ready;
+    if (ready && nodes.error.hidden) {
+      const ended = state.duration > 0 && state.position >= state.duration - 1 / state.signal.sampleRate;
+      nodes.status.textContent = state.playing
+        ? 'Playing the verified ESP32 recording'
+        : ended
+          ? 'Verified ESP32 recording finished · Restart replays full Hello'
+          : 'Verified ESP32 recording paused · Play resumes at ' + formatTime(state.position);
+    }
     const description = byId('phase-description');
     if (description) description.textContent = state.phase === 'working'
       ? 'Stages are a visual reconstruction ending at the measured total; substage progress is illustrative.'
@@ -176,12 +184,13 @@
       nodes.scrub.max = String(signal.duration);
       nodes.scrub.step = String(1 / signal.sampleRate);
       player.load(signal, fixture.audio_url);
-      nodes.evidence.textContent = 'Recorded on ESP32 firmware ' + fixture.firmware_commit.slice(0, 10) +
+      nodes.evidence.textContent = 'Recorded on ESP32 firmware ' + fixture.firmware_commit +
         ' · ' + fixture.samples.toLocaleString() + ' PCM samples · CRC32 ' + fixture.pcm_crc32.toLowerCase() +
         '. Pipeline motion is illustrative and ends at the measured ' +
         (fixture.elapsed_us / 1000000).toFixed(3) + ' s total.';
       nodes.status.textContent = 'Verified device recording ready · press Replay synthesis';
       nodes.run.disabled = false;
+      syncDom();
       invalidate();
     })().catch(error => {
       loadPromise = null;
@@ -288,7 +297,17 @@
   if (media && typeof media.addEventListener === 'function') media.addEventListener('change', setReducedMotion);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) invalidate(); });
   root.addEventListener('resize', invalidate);
-  root.addEventListener('pagehide', () => { if (view.destroy) view.destroy(); player.destroy(); });
+  root.addEventListener('pagehide', event => {
+    if (event.persisted) {
+      pause();
+      return;
+    }
+    if (frame != null) root.cancelAnimationFrame(frame);
+    frame = null;
+    if (view.destroy) view.destroy();
+    player.destroy();
+  });
+  root.addEventListener('pageshow', event => { if (event.persisted) invalidate(); });
 
   root.prototypeApp = {run, seek, play, pause, restart,
     get state() { return Object.assign({}, state); }};

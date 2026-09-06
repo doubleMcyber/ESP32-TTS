@@ -118,16 +118,17 @@ async function main() {
   const beforeRate = player.currentPosition();
   await player.setRate(2);
   context.advance(0.1);
-  assert.equal(player.currentPosition(), beforeRate + 0.2, 'AudioContext clock includes playback rate');
+  assert.ok(Math.abs(player.currentPosition() - (beforeRate + 0.2)) < 1e-9,
+    'AudioContext clock includes playback rate within one nanosecond');
 
   await player.setRate(1);
   await player.audition(0.25);
   const slice = context.sources.at(-1);
   assert.equal(slice.offset, 0.25);
-  assert.equal(slice.duration, 0.42);
+  assert.ok(Math.abs(slice.duration - 0.42) < 1e-9, 'audition duration is 0.42 seconds within one nanosecond');
   context.advance(0.42);
   assert.equal(player.playing, false);
-  assert.equal(player.currentPosition(), 0.67);
+  assert.ok(Math.abs(player.currentPosition() - 0.67) < 1e-9, 'audition ends at 0.67 seconds within one nanosecond');
 
   await player.seek(signal.duration, false);
   await player.play();

@@ -259,15 +259,16 @@ FORM: Voice Loom, the selected testing direction; a full-surface Experience comp
       }
     }
     @media (max-width: 760px) {
-      .masthead { min-height: 52px; padding-top: 9px; padding-bottom: 9px; }
+      .masthead { min-height: 52px; gap: 8px; padding: 9px 12px; }
       .identity .tag { display: none; }
-      .variant-nav a { min-height: 32px; padding: 7px 9px; }
+      .identity strong { max-width: 92px; font-size: 0.75rem; line-height: 1.1; white-space: normal; }
+      .variant-nav a { min-height: 32px; padding: 7px 6px; }
       main { padding-top: 13px; }
       .scene-heading { grid-template-columns: 1fr; gap: 9px; margin-bottom: 11px; }
       .scene-heading h1 { font-size: clamp(1.75rem, 9vw, 2.65rem); }
       .scene-heading p { max-width: 58ch; font-size: 0.78rem; }
-      .run-state { position: absolute; top: 67px; right: max(20px, env(safe-area-inset-right)); }
-      .motion-switch { display: none; }
+      .run-state { grid-template-columns: 1fr auto; align-items: center; justify-items: start; }
+      .motion-switch { justify-self: end; }
       .scene-wrap { min-height: 330px; height: min(47svh, 430px); }
       .scene-key { top: 10px; right: 12px; font-size: 0.58rem; }
       .control-rail { grid-template-columns: 1fr auto; gap: 11px; padding: 12px; }
@@ -277,14 +278,12 @@ FORM: Voice Loom, the selected testing direction; a full-surface Experience comp
       .time { min-width: 3.9em; font-size: 0.64rem; }
       .rate > span { display: none; }
       .readout { grid-template-columns: 1fr; gap: 3px; min-height: 0; padding: 9px 12px 11px; }
-      .instruction { display: none; }
+      .instruction { display: block; margin-top: 2px; text-align: left; font-size: 0.68rem; }
     }
     @media (max-width: 390px) {
       .variant-nav a { font-size: 0.7rem; }
       .scene-wrap { height: 320px; min-height: 320px; }
       button { font-size: 0.7rem; }
-      #audition { display: none; }
-      .transport { grid-template-columns: 1.35fr repeat(2, 1fr); }
     }
     @media (prefers-contrast: more) {
       :root { --line: var(--line-strong); }
@@ -330,7 +329,7 @@ FORM: Voice Loom, the selected testing direction; a full-surface Experience comp
           <button id="run" type="button">Weave replay</button>
           <button id="play" type="button" disabled>Play</button>
           <button id="restart" type="button" disabled>Restart</button>
-          <button id="audition" type="button" disabled>Audition mark</button>
+          <button id="audition" type="button" disabled>Audition</button>
         </div>
         <div class="scrubber">
           <output id="elapsed" class="time">0:00.000</output>
@@ -456,8 +455,8 @@ FORM: Voice Loom, the selected testing direction; a full-surface Experience comp
           ctx.strokeRect(x + 0.5, idY - 13.5, tileW - 1, 27);
           label(String(id), x + tileW / 2, idY, 'center', reveal > 0 ? palette.ink : palette.muted, narrow ? 9 : 10, 700);
         });
-        if (ids.length) label('REAL KOKORO IDS', g.right, idY, 'right', palette.muted, 9);
-        else label('ID ARRAY LOADS WITH FIXTURE', g.right, idY, 'right', palette.muted, 9);
+        if (!narrow && ids.length) label('REAL KOKORO IDS', g.right, idY, 'right', palette.muted, 9);
+        else if (!narrow) label('ID ARRAY LOADS WITH FIXTURE', g.right, idY, 'right', palette.muted, 9);
         return { idY, tileW, gap, ids };
       }
 

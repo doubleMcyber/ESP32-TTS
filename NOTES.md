@@ -1348,3 +1348,75 @@ review logs, and a SHA-256 inventory. The Mac HTTP catalog probe still timed out
 after four seconds. Phone HTTP busy/disconnect and HTTP/serial concurrency are
 unverified. The board is idle on the normal winner. Original user files remain
 unchanged; the new feature branch is `improvements/hq-speed-experiments`.
+
+## 2026-09-06: UI comparison paused for VPN bandwidth
+
+The user requested separate Voice Loom and Sound Sculpture prototypes, then
+asked to stop with 0.2 GB of VPN bandwidth remaining. Work is paused; no
+prototype branches have been pushed and no firmware was changed.
+
+All three worktrees start at `b58ef67` beneath
+`/private/tmp/esp32-ui-variants-20260906/`. Voice Loom is committed at `286f402`
+on `prototypes/voice-loom` in `loom/`; Sound Sculpture is committed at `db728ef`
+on `prototypes/sound-sculpture` in `sculpture/`. Their syntax checks, existing
+host UI test, and design detectors passed. Neither has had actual browser QA.
+
+The `common/` checkout on `prototypes/ui-comparison` contains the shared player,
+app, neutral CSS, recorded Hello WAV/metadata, preview launcher, comparison
+instructions, and a new player test. These shared files have not yet been
+integrated into either visual branch. Both prototypes use the same captured
+12.350823-second run with 1.42 seconds of real PCM; intermediate visual motion
+is explicitly illustrative, not live synthesis telemetry.
+
+The new player test currently fails at strict float equality (expected 0.75,
+observed 0.7500000000000001). The implementer reports a test assertion issue;
+the parent has not independently reviewed it. No assertion was changed. Resolve
+this openly under the standing test guard on resumption. App/player syntax and
+the existing host UI contract test passed in the implementation lane.
+
+The attempted preview server on port 8766 failed to bind with sandbox
+`PermissionError: Operation not permitted`; it is not running. After resumption,
+use the normal escalation flow to start the known launcher. The observed Mac
+LAN address was `172.20.7.64`, but recheck before providing phone instructions.
+Do not change Mac networking. The old unrelated preview at port 8765 was left
+alone. Safari still shows that old page; no prototype screenshots were taken.
+
+Next: review/fix the shared engine, integrate the shared files into both variant
+branches, start the comparison host, execute Safari desktop/mobile interaction
+checks and independent finish review, then push and provide both test links.
+The original checkout remains on `improvements/hq-speed-experiments` with the
+user's existing DESIGN.md modification preserved. Claude CLI login was probed
+outside the sandbox and was absent, so native implementation agents were used.
+
+## 2026-09-06: UI comparison resumed and verified locally
+
+The user resumed the comparison and approved a one-nanosecond tolerance for
+calculated-time assertions in the new player test. Three assertions now use
+that tolerance; expected times, sample counts, checksums, and existing tests
+remain unchanged. The player and existing host UI tests pass.
+
+Independent review reproduced and verified fixes for stale asynchronous play
+requests, audition endpoints when changing speed, persisted page navigation,
+and sculpture taps seeking in Rotate mode. Status now follows playing, paused,
+and finished states. The complete firmware identifier and loaded duration are
+visible. The PCM fixture matches the original physical capture byte-for-byte.
+
+Native Safari at port 8766 was used for desktop Loom and both 390-by-844 phone
+layouts. Browser review found and fixed overlapping Loom status, hidden mobile
+audition/motion controls, and overflowing Sculpture transport controls. Both
+replays reached completion. Loom reduced-motion replay, marking and a 0.42-second
+audition worked; Sculpture inspection, rotation, zoom and restart worked.
+Physical iPhone touch latency, audible onset and LAN reachability remain for
+the user to verify. Light-theme browser inspection was not completed after
+Web Inspector clipboard timeouts; no system settings were changed.
+
+The owned preview server runs from `common/` on `0.0.0.0:8766`, serving the
+two variant worktrees. Its log is
+`/private/tmp/esp32-ui-variants-20260906/preview.log`. The observed Mac address
+changed to `172.20.10.3`; recheck it when resuming. Port 8765 was left alone.
+The remote was verified private with ADMIN access as `doubleMcyber`.
+
+The common fixes and shared files are ready for integration into
+`prototypes/voice-loom` and `prototypes/sound-sculpture`, followed by normal
+feature-branch pushes. These remain recorded comparison prototypes, not live
+inference telemetry. Firmware and model files were not modified by this task.

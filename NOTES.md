@@ -1420,3 +1420,53 @@ The common fixes and shared files are ready for integration into
 `prototypes/voice-loom` and `prototypes/sound-sculpture`, followed by normal
 feature-branch pushes. These remain recorded comparison prototypes, not live
 inference telemetry. Firmware and model files were not modified by this task.
+
+## 2026-09-06: Sound Sculpture connected to live USB generation
+
+The user requested live ESP32 generation and reconnected the USB board.
+Sound Sculpture now accepts text, serializes HQ captures through the existing
+strict validators, and builds its terrain from the returned WAV. Waiting motion
+is indeterminate; no live stage percentage or intermediate tensors are claimed.
+Voice Loom keeps its recorded replay. Firmware and model files are unchanged.
+
+The first unchanged physical Hello probe failed with `serial log lacks SNT
+HQ_IDS`: old partial boot output prefixed the valid marker. Its failed evidence
+is in the Mac temporary directory, `sculpture-usb-check-2417g8s3/hello`. The
+unchanged probe then passed in `sculpture-usb-check-u80dbvug/hello`: 22,720
+samples, CRC32 `9652986c`, 12.367864 seconds. The production bridge drains
+stale input until a quiet read before its first request, bounded at two seconds.
+The user explicitly approved adding the missing `read()` method and drain checks
+to the new FakeSerial test double. Existing assertions and validators were kept.
+
+Actual live HTTP acceptance on port 8766 generated `Hi.`: nonce
+`756954ff47a8924e`, 21,120 samples at 16 kHz, CRC32 `6a91bf21`, 11.329714
+seconds. Native Safari Generate produced `Hello.` with nonce `18718bf4c5ccc1a4`
+in 12.388852 seconds. Safari at 390 by 844 generated another Hello with nonce
+`b1e200091719ac85` in 12.409500 seconds. Both contained 22,720 samples and
+CRC32 `9652986c`; the browser displayed the terrain and completed playback.
+These are fresh hardware captures, separate from the saved prototype fixture.
+
+The owned server was restarted from the `sculpture/` checkout on
+`prototypes/sound-sculpture`, base `146b9bb`. PID 92751 listens on
+`0.0.0.0:8766`, uses `/dev/cu.usbmodem2101`, and serves the existing Loom
+checkout alongside Sculpture. Log and captures are respectively
+`/private/tmp/esp32-ui-variants-20260906/live-preview.log` and `live-runs/` in
+that same parent directory. The Mac address was rechecked as `172.20.10.3`.
+Keep the Mac and USB connection running; the phone uses the Mac's network.
+Port 8765 and Mac Wi-Fi/routes were left alone.
+
+Independent native review passed strict response rejection, playback replacement,
+error recovery, capture locking and HTTP request guards. It reproduced and
+verified fixes for delayed audio activation unlocking a newer request and stale
+autoplay after cached navigation. Claude CLI was unavailable because it was
+logged out, so this was an independent context in the same model family.
+Synthetic review evidence is separate under
+`/private/tmp/esp32-sculpture-live-review/`. The player, host UI and bridge tests,
+syntax checks and diff check passed. Browser QA corrected canvas sizing that
+pushed Generate out of view and compacted the mobile header around the terrain.
+
+Physical iPhone LAN access, audible onset and touch scrubbing remain unverified.
+The Mac browser's completed playback state does not establish those properties.
+No cloud downloads or firmware flash were required. GitHub account and private
+ADMIN repository access were verified as `doubleMcyber`. Finish with a normal
+commit and push of this branch only; preserve the original checkout's dirty work.

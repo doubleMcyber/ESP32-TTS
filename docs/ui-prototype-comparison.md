@@ -2,23 +2,25 @@
 
 Both branches start at `b58ef67`, the accepted memory-clock/cache improvement
 checkpoint. The production page, firmware, and model are unchanged. These are
-browser prototypes for choosing the next visual direction before instrumenting
-live synthesis.
+browser prototypes for choosing the next visual direction. Sound Sculpture now
+runs live generation through USB; Voice Loom retains its recorded replay.
 
 The branches are `prototypes/voice-loom` and `prototypes/sound-sculpture`.
 `prototypes/ui-comparison` holds their shared playback engine, fixture, and
-preview launcher. Both visual branches contain the same shared files, so each
-can also be run independently.
+preview launcher. Sound Sculpture extends the launcher with a live USB bridge.
+Use its checkout to serve the live comparison; either variant can run independently.
 
 ## Start the comparison
 
-From a checkout containing the shared launcher:
+From the Sound Sculpture checkout with the ESP32 connected by USB:
 
 ```sh
 python3 tools/preview_ui_prototypes.py \
   --loom-root /path/to/voice-loom-checkout \
   --sculpture-root /path/to/sound-sculpture-checkout \
-  --host 0.0.0.0 --port 8766
+  --host 0.0.0.0 --port 8766 \
+  --serial-port /dev/cu.usbmodem2101 \
+  --live-output /private/tmp/sound-sculpture-live
 ```
 
 Open `http://127.0.0.1:8766/` on the host Mac. For iPhone Safari, connect the
@@ -34,7 +36,7 @@ checkout, omit the two root arguments.
 
 ## Compare the experiences
 
-1. Run each at 1x once; use the same speed for a fair comparison.
+1. Replay Loom at 1x. In Sculpture, enter `Hello.` and press Generate at 1x.
 2. Watch the transition into playback. The audio should start without waiting
    for the finishing animation.
 3. Try play/pause, restart, drag while playing, and audition a selected slice.
@@ -61,7 +63,9 @@ The browser validates WAV format, count, sample rate, and CRC before enabling
 playback. The waveform and spectral surface derive from those samples. Text/ID
 spacing, intermediate ribbons, and the timing of individual frame reveals are
 illustrative choreography, not a recorded internal tensor trace. The preview
-does not execute TTS and must not be used as evidence of live inference.
+uses this fixture only in Voice Loom. Sound Sculpture clears its previous
+terrain, sends your text to the board and waits for a validated new recording.
+Its waiting scan is illustrative; terrain and playback use the new PCM.
 
 ## Checks
 
@@ -70,7 +74,9 @@ node tools/prototype_player_test.js
 node tools/web_ui_test.js
 node --check prototypes/player.js
 node --check prototypes/app.js
-python3 -m py_compile tools/preview_ui_prototypes.py
+node --check prototypes/live.js
+python3 tools/live_sculpture_bridge_test.py
+python3 -m py_compile tools/preview_ui_prototypes.py tools/live_sculpture_bridge.py
 git diff --check
 ```
 
@@ -94,3 +100,10 @@ seconds, its intended 0.42-second slice. Desktop Loom was also inspected.
 Physical iPhone touch/audio latency and access from the phone have not yet been
 verified. Light-mode visual review remains open after Web Inspector clipboard
 timeouts. The implemented themes follow the system preference.
+
+The subsequent live USB pass generated `Hi.` through the actual API in 11.330
+seconds and `Hello.` from desktop and 390-by-844 Safari in about 12.4 seconds.
+The browser showed each returned terrain and completed playback. The live
+bridge, player and host UI tests passed; independent review covered rejection,
+retry, locking and delayed audio activation. [NOTES.md](../NOTES.md) records
+the capture nonces and local evidence. Physical iPhone checks remain open.

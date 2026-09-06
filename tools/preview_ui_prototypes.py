@@ -1,12 +1,43 @@
 #!/usr/bin/env python3
-"""Serve isolated UI variants and one explicitly recorded device fixture."""
+"""Serve recorded Voice Loom and Sound Sculpture with optional live USB generation."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
+import json
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+from live_sculpture_bridge import LiveBridgeError, LiveSculptureBridge
+
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def local_request(headers):
+    host = headers.get('Host')
+    try:
+        parsed_host = urlsplit('//' + host)
+        hostname = parsed_host.hostname
+        parsed_host.port
+        if parsed_host.path or parsed_host.query or parsed_host.fragment:
+            return False
+        allowed = hostname == 'localhost'
+        if not allowed:
+            address = ipaddress.ip_address(hostname)
+            allowed = address.is_loopback or address.is_private
+        if not allowed or parsed_host.username or parsed_host.password:
+            return False
+        origin = headers.get('Origin')
+        if origin:
+            parsed_origin = urlsplit(origin)
+            if (parsed_origin.scheme not in {'http', 'https'} or
+                    parsed_origin.netloc.lower() != host.lower() or
+                    parsed_origin.path not in {'', '/'} or
+                    parsed_origin.query or parsed_origin.fragment):
+                return False
+        return True
+    except (AttributeError, TypeError, ValueError):
+        return False
 
 
 def main():
@@ -15,6 +46,9 @@ def main():
     cli.add_argument('--sculpture-root', type=Path)
     cli.add_argument('--host', default='127.0.0.1')
     cli.add_argument('--port', type=int, default=8766)
+    cli.add_argument('--serial-port')
+    cli.add_argument('--live-output', type=Path,
+                     default=ROOT / 'runs' / 'sound-sculpture-live')
     args = cli.parse_args()
     variants = {}
     for name, root in [('loom', args.loom_root), ('sculpture', args.sculpture_root)]:
@@ -37,11 +71,21 @@ def main():
         ('app.js', 'text/javascript; charset=utf-8')]}
     assets['/fixture.json'] = (ROOT / 'prototypes/fixtures/hello.json', 'application/json')
     assets['/fixture.wav'] = (ROOT / 'prototypes/fixtures/hello.wav', 'audio/wav')
+    if 'sculpture' in variants:
+        assets['/sculpture/assets/live.js'] = (
+            variants['sculpture'].parent / 'live.js', 'text/javascript; charset=utf-8')
     for path, _ in assets.values():
         if not path.is_file():
             cli.error(f'Shared asset is missing: {path}')
-    labels = {'loom': ('Voice loom', 'Text opens into threads, then becomes a waveform.'),
-              'sculpture': ('Sound sculpture', 'Rotate and explore a landscape made from the audio.')}
+    live_enabled = bool(args.serial_port and 'sculpture' in variants)
+    labels = {'loom': ('Voice loom', 'Explore a recorded ESP32 voice as threads and waveform.'),
+              'sculpture': ('Sound sculpture', 'Generate real speech on the connected ESP32.'
+                            if live_enabled else 'Rotate and explore a landscape made from the audio.')}
+    intro = ('Compare the recorded Voice Loom with live ESP32 generation in Sound Sculpture.'
+             if live_enabled else 'Try both with the same captured “Hello.” run and the same playback controls.')
+    footer = ('Voice Loom uses recorded ESP32 audio. Sound Sculpture sends your text to the connected board.'
+              if live_enabled else 'Recorded ESP32 audio, 12.35 seconds of computation, 1.42 seconds of speech. '
+              'Internal motion is an illustrative reconstruction. These previews do not run the model.')
     links = ''.join(f'<a href="/{name}/"><strong>{labels[name][0]}</strong>'
                     f'<span>{labels[name][1]}</span><b>Open prototype ↗</b></a>' for name in variants)
     home = ('''<!doctype html><html lang="en"><meta charset="utf-8">
@@ -59,14 +103,30 @@ strong{font-size:27px;font-weight:550}span{color:var(--muted)}b{color:var(--acce
 footer{border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:var(--muted);font-size:14px}
 @media(max-width:600px){main{padding:30px 22px}nav{grid-template-columns:1fr;gap:6px;margin-top:25px}}
 </style><main><p>ESP32 speech · prototype comparison</p><h1>Two ways to see a voice.</h1>
-<p>Try both with the same captured “Hello.” run and the same playback controls. Choose the experience you want to take onto the board.</p><nav>'''
-            + links + '''</nav><footer>Recorded ESP32 audio, 12.35 seconds of computation, 1.42 seconds of speech.
-Internal motion is an illustrative reconstruction. These previews do not run the model.</footer></main></html>''').encode()
+<p>''' + intro + '''</p><nav>''' + links + '''</nav><footer>''' + footer + '''</footer></main></html>''').encode()
+
+    bridge = LiveSculptureBridge(args.serial_port, args.live_output.resolve())
 
     class Handler(BaseHTTPRequestHandler):
+        def json_response(self, status, value):
+            data = json.dumps(value, separators=(',', ':')).encode()
+            self.send_response(status)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
         def do_GET(self):
             path = urlsplit(self.path).path
-            if path == '/':
+            if path == '/api/live/status':
+                self.json_response(200, bridge.status())
+                return
+            elif path == '/':
                 data, kind = home, 'text/html; charset=utf-8'
             elif path.rstrip('/') in {f'/{name}' for name in variants}:
                 data, kind = variants[path.strip('/')].read_bytes(), 'text/html; charset=utf-8'
@@ -88,6 +148,41 @@ Internal motion is an illustrative reconstruction. These previews do not run the
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+        def do_POST(self):
+            if urlsplit(self.path).path != '/api/live/generate':
+                self.send_error(404, 'Unknown prototype resource')
+                return
+            if self.headers.get('X-Sculpture-Request') != '1' or not local_request(self.headers):
+                self.json_response(403, {'error': 'Request must come from this local preview.'})
+                return
+            if self.headers.get_content_type() != 'application/json' or self.headers.get('Transfer-Encoding'):
+                self.json_response(400, {'error': 'Send an application/json body.'})
+                return
+            lengths = self.headers.get_all('Content-Length', [])
+            try:
+                length = int(lengths[0]) if len(lengths) == 1 else -1
+            except ValueError:
+                length = -1
+            if length > 1024:
+                self.json_response(413, {'error': 'Request body exceeds 1024 bytes.'})
+                return
+            if length < 1:
+                self.json_response(400, {'error': 'A bounded JSON body is required.'})
+                return
+            try:
+                value = json.loads(self.rfile.read(length))
+                text = value['text'] if set(value) == {'text'} else None
+            except (UnicodeDecodeError, json.JSONDecodeError, TypeError, KeyError):
+                text = None
+            if (not isinstance(text, str) or not 1 <= len(text) <= 96 or
+                    any(not 32 <= ord(character) <= 126 for character in text)):
+                self.json_response(400, {'error': 'Text must be 1-96 printable ASCII characters.'})
+                return
+            try:
+                self.json_response(200, bridge.generate(text))
+            except LiveBridgeError as exc:
+                self.json_response(exc.status, {'error': exc.message})
+
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f'Prototype comparison listening on http://{args.host}:{server.server_port}/', flush=True)
     for name, path in variants.items():
@@ -99,6 +194,7 @@ Internal motion is an illustrative reconstruction. These previews do not run the
         pass
     finally:
         server.server_close()
+        bridge.close()
 
 
 if __name__ == '__main__':

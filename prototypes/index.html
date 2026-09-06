@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="/assets/common.css">
   <style>
     /*
-      THESIS: Recorded speech becomes an object you can walk around; this rejects the familiar dashboard of charts.
+      THESIS: Generated speech becomes an object you can walk around.
       OWN-WORLD: A neutral optical plinth, cast relief, etched rules, and one precise green scan plane; material contrast follows the room's display setting.
-      STORY: Record on the ESP32, watch an illustrative reconstruction, then rotate, inspect, seek, and audition the PCM-derived terrain.
+      STORY: Generate on the ESP32, wait for verified audio, then rotate, inspect, seek, and audition the PCM-derived terrain.
       FIRST VIEWPORT: The sculpture owns nearly the full screen; provenance floats above it and playback forms a low physical console below.
       FORM: Experience-mode spectral inspection table, the brief-selected direction; tightly staged as one artifact with controls at its edge.
     */
@@ -52,11 +52,11 @@
       color: var(--chalk);
       overflow-x: hidden;
     }
-    button, select, input { font: inherit; }
+    button, select, input, textarea { font: inherit; }
     button, select { min-height: 42px; }
     button { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: .45; }
-    button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible, a:focus-visible {
+    button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, canvas:focus-visible, a:focus-visible {
       outline: 3px solid var(--green);
       outline-offset: 3px;
     }
@@ -113,6 +113,8 @@
       border-bottom: 1px solid var(--rule);
     }
     #scene {
+      position: absolute;
+      inset: 0;
       display: block;
       width: 100%;
       height: 100%;
@@ -194,11 +196,19 @@
       color: var(--paper-ink);
       padding: 14px clamp(16px, 3vw, 42px) calc(14px + env(safe-area-inset-bottom));
       display: grid;
-      grid-template-columns: minmax(265px, .75fr) minmax(380px, 1.65fr) minmax(230px, .8fr);
+      grid-template-columns: minmax(380px, 1.65fr) minmax(230px, .8fr);
       align-items: center;
       gap: clamp(16px, 3vw, 40px);
     }
-    .record-cluster { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 13px; }
+    .generation { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(280px, 1fr) auto minmax(250px, .65fr); align-items: end; gap: 12px; }
+    .speech-field { display: grid; gap: 5px; min-width: 0; }
+    .field-label { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 700; }
+    #text-count { color: #4e584f; font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    #speech-text { width: 100%; min-height: 52px; resize: vertical; padding: 10px 12px; border: 1px solid #969d95; border-radius: 10px; background: #f7f7f0; color: var(--paper-ink); line-height: 1.35; }
+    #speech-help, .connection-copy small { color: #4e584f; font-size: 10px; line-height: 1.35; }
+    .connection-copy { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 10px; min-width: 0; }
+    #connection { color: #174c27; font-size: 12px; font-weight: 750; overflow-wrap: anywhere; }
+    .connection-copy small { grid-column: 1 / -1; }
     #run {
       min-height: 52px;
       padding: 0 20px;
@@ -211,9 +221,6 @@
     }
     #run:hover { background: #91f5a8; }
     #run:active { transform: translateY(1px); box-shadow: 0 2px 8px rgba(18, 33, 20, .2); }
-    .record-copy { min-width: 0; }
-    .record-copy strong { display: block; font-size: 13px; }
-    .record-copy small { display: block; margin-top: 4px; color: #4e584f; line-height: 1.35; }
     .transport { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; align-items: center; gap: 12px; }
     .transport-buttons { display: flex; gap: 6px; }
     .secondary {
@@ -248,20 +255,24 @@
     #error { margin: 0; color: #9d1e16; font-size: 12px; }
     @media (max-width: 900px) {
       .console { grid-template-columns: 1fr 1.5fr; }
+      .generation { grid-template-columns: minmax(0, 1fr) auto; }
+      .connection-copy { grid-column: 1 / -1; }
       .playback-options { grid-column: 1 / -1; grid-template-columns: auto auto 1fr; }
       #evidence { text-align: right; }
     }
     @media (max-width: 640px) {
       button, select { min-height: 44px; }
-      .shell { grid-template-rows: auto minmax(410px, 58dvh) auto; }
+      .shell { grid-template-rows: auto minmax(440px, 52dvh) auto; }
       .masthead { height: 52px; padding-inline: 14px; }
       .identity { gap: 8px; }
       .identity strong { font-size: 13px; }
       .prototype-tag { font-size: 8px; }
       .variant-nav a { min-height: 44px; display: flex; align-items: center; padding: 8px 7px; font-size: 12px; }
-      #scene { min-height: 410px; }
-      .scene-meta h1 { font-size: 36px; }
-      .scene-meta p { max-width: 27ch; }
+      #scene { min-height: 440px; }
+      .scene-meta { max-width: calc(100% - 32px); }
+      .scene-meta h1 { font-size: 30px; max-width: none; }
+      .scene-meta p { max-width: 44ch; font-size: 11px; }
+      .scene-meta .boundary { display: none; }
       .phase-rail { top: auto; right: 16px; left: 16px; bottom: 76px; padding-top: 4px; background: var(--stage); text-align: left; }
       #phase-description { display: none; }
       .view-tools { right: 10px; bottom: 10px; gap: 2px; }
@@ -270,7 +281,8 @@
       #slice-readout { bottom: 16px; max-width: 120px; }
       .console { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px; }
       .console > * { width: 100%; min-width: 0; }
-      .record-cluster { grid-template-columns: 1fr; }
+      .generation { grid-template-columns: 1fr; }
+      .connection-copy { grid-column: auto; }
       #run { width: 100%; }
       .transport { grid-template-columns: minmax(0, 1fr); gap: 8px; }
       .transport-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -323,7 +335,7 @@
     <header class="masthead">
       <div class="identity">
         <strong>ESP32 / TTS</strong>
-        <span class="prototype-tag">Recorded prototype</span>
+        <span class="prototype-tag">Live ESP32</span>
       </div>
       <nav class="variant-nav" aria-label="Prototype variants">
         <a href="/loom/">Voice Loom</a>
@@ -338,12 +350,12 @@
         <span class="spec-label">PCM terrain · 96 × 32</span>
         <h1>Sound Sculpture</h1>
         <p>Drag to rotate. Pinch or scroll to zoom. Choose Inspect, then drag across a slice to seek.</p>
-        <p class="boundary">Relief from recorded PCM. Build animation is an illustrative replay.</p>
+        <p class="boundary">Each relief is shaped from a newly returned PCM WAV.</p>
       </div>
       <div class="phase-rail">
-        <output id="status" role="status">RECORDED FIXTURE READY</output>
-        <output id="stage">WAV READY</output>
-        <output id="phase-description">Captured audio is available for playback and inspection.</output>
+        <output id="status" role="status">WAITING FOR ESP32</output>
+        <output id="stage">USB CONNECTION</output>
+        <output id="phase-description">The terrain maps the energy and frequency of your generated audio.</output>
       </div>
       <output id="slice-readout" aria-live="polite">VIEW <span>ROTATE</span></output>
       <div class="view-tools" aria-label="Sculpture view controls">
@@ -355,20 +367,26 @@
       </div>
     </main>
 
-    <section class="console" aria-label="Recording and playback">
-      <div class="record-cluster">
-        <button id="run" type="button">Replay synthesis</button>
-        <div class="record-copy">
-          <strong>“Hello.”</strong>
-          <small>Captured on ESP32-S3. The phone or Mac is only the display and speaker.</small>
+    <section class="console" aria-label="Speech generation and playback">
+      <form id="generate-form" class="generation">
+        <div class="speech-field">
+          <div class="field-label"><label for="speech-text">Text to speak</label><output id="text-count">6 / 96</output></div>
+          <textarea id="speech-text" maxlength="96" rows="2" required aria-describedby="speech-help">Hello.</textarea>
+          <small id="speech-help">Short English phrases · up to 96 characters · output limited to 1.84 seconds</small>
         </div>
-      </div>
+        <button id="run" type="submit">Generate</button>
+        <div class="connection-copy">
+          <output id="connection" role="status">Checking USB connection…</output>
+          <button id="reconnect" class="secondary" type="button">Check connection</button>
+          <small>The ESP32 generates the speech through USB. Your browser displays the result and plays audio.</small>
+        </div>
+      </form>
 
       <div class="transport">
         <div class="transport-buttons">
-          <button id="play" class="secondary" type="button" aria-label="Play captured WAV">Play</button>
+          <button id="play" class="secondary" type="button">Play</button>
           <button id="restart" class="secondary" type="button">Restart</button>
-          <button id="audition" class="secondary" type="button">Audition slice</button>
+          <button id="audition" class="secondary" type="button">Hear slice</button>
         </div>
         <div class="scrubber">
           <label class="visually-hidden" for="scrub">Playback position</label>
@@ -379,13 +397,13 @@
       </div>
 
       <div class="playback-options">
-        <label for="speed">Replay speed</label>
+        <label for="speed">Playback speed</label>
         <select id="speed">
           <option value="1">1×</option>
           <option value="2">2×</option>
         </select>
         <label class="motion-toggle"><input id="motion" type="checkbox" checked> Allow motion</label>
-        <output id="evidence">Captured PCM spectrum · relative bins</output>
+        <output id="evidence">No captured signal yet</output>
         <p id="error" role="alert" hidden></p>
       </div>
     </section>
@@ -424,6 +442,7 @@
       let projectedSlices = [];
       let sampleFrames = 48;
       let reducedMotion = false;
+      let renderedSignal;
 
       const on = (node, event, fn, options) => {
         node.addEventListener(event, fn, options);
@@ -461,19 +480,8 @@
         return { width: canvas.clientWidth, height: canvas.clientHeight };
       };
 
-      const fallbackEnergy = (frame, bin, frames, bins) => {
-        const t = frame / Math.max(1, frames - 1);
-        const f = bin / Math.max(1, bins - 1);
-        const syllable = Math.exp(-Math.pow((t - .45) * 3.5, 2));
-        const onset = .52 * Math.exp(-Math.pow((t - .15) * 8, 2));
-        const formantA = Math.exp(-Math.pow((f - (.22 + .05 * Math.sin(t * 8))) * 8, 2));
-        const formantB = .68 * Math.exp(-Math.pow((f - (.57 - .08 * t)) * 9, 2));
-        return clamp((syllable + onset) * (formantA + formantB) * .78, 0, 1);
-      };
-
       const energyAt = (state, frame, bin, frames, bins) => {
         const signal = state && state.signal;
-        if (!signal || !signal.spectrum || !signal.spectrum.length) return fallbackEnergy(frame, bin, frames, bins);
         const sourceFrames = signal.spectrumFrames || 96;
         const sourceBins = signal.spectrumBins || 32;
         const sf = Math.round(frame / Math.max(1, frames - 1) * (sourceFrames - 1));
@@ -587,6 +595,12 @@
       const draw = (state) => {
         lastState = state;
         reducedMotion = !!state.reducedMotion;
+        if (state.signal !== renderedSignal) {
+          renderedSignal = state.signal;
+          selectedIndex = -1;
+          selectedSeconds = 0;
+          if (mode === 'inspect') sliceReadout.innerHTML = 'VIEW <span>INSPECT</span>';
+        }
         if (!pointers.size && !reducedMotion && (Math.abs(velocityX) > .0008 || Math.abs(velocityY) > .0008)) {
           yaw += velocityX;
           pitch = clamp(pitch + velocityY, .16, 1.04);
@@ -605,7 +619,7 @@
 
         sampleFrames = width < 650 ? 42 : 58;
         const bins = width < 650 ? 21 : 27;
-        const unit = Math.min(width / (width < 650 ? 4.8 : 4.35), height / 3.25) * zoom;
+        const unit = Math.min(width / (width < 650 ? 5.8 : 4.35), height / 3.25) * zoom;
         const center = { x: width * (width < 650 ? .5 : .54), y: height * (width < 650 ? .60 : .56) };
         const cosY = Math.cos(yaw);
         const sinY = Math.sin(yaw);
@@ -625,16 +639,12 @@
           z: (bin / (bins - 1) - .5) * 1.88
         });
 
-        let reveal = sampleFrames - 1;
-        if (state.phase === 'working') reveal = clamp((state.progress || 0) * (sampleFrames - 1), .3, sampleFrames - 1);
+        const hasSignal = state.phase === 'ready' && state.signal && state.signal.spectrum && state.signal.spectrum.length;
         const heights = Array.from({ length: sampleFrames }, (_, frame) =>
-          Array.from({ length: bins }, (_, bin) => {
-            const gate = state.phase === 'working' ? clamp(reveal - frame + 1, 0, 1) : 1;
-            return energyAt(state, frame, bin, sampleFrames, bins) * gate;
-          })
+          Array.from({ length: bins }, (_, bin) => hasSignal ? energyAt(state, frame, bin, sampleFrames, bins) : 0)
         );
         const points = heights.map((row, frame) => row.map((energy, bin) => project(world(frame, bin, energy))));
-        projectedSlices = points;
+        projectedSlices = hasSignal ? points : [];
 
         const floor = [world(0, 0, 0), world(sampleFrames - 1, 0, 0), world(sampleFrames - 1, bins - 1, 0), world(0, bins - 1, 0)].map(project);
         ctx.beginPath();
@@ -699,7 +709,7 @@
         }
 
         let planeRatio = null;
-        if (state.phase === 'working') planeRatio = reveal / (sampleFrames - 1);
+        if (state.phase === 'working') planeRatio = reducedMotion ? .5 : ((state.elapsed || 0) * .18) % 1;
         else if (state.phase === 'ready' && state.duration > 0) planeRatio = clamp((state.position || 0) / state.duration, 0, 1);
         if (planeRatio !== null) {
           const frameFloat = planeRatio * (sampleFrames - 1);
@@ -724,7 +734,17 @@
           ctx.stroke();
         }
 
-        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const settling = !pointers.size && !reducedMotion && (Math.abs(velocityX) > .0008 || Math.abs(velocityY) > .0008);
+        if (!hasSignal) {
+          ctx.fillStyle = color('--muted');
+          ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(state.phase === 'working' ? 'ESP32 is generating…' : 'Generate speech to shape the sound', width / 2, height * (width < 650 ? .60 : .72));
+          return settling;
+        }
+        ctx.font = `600 ${width < 650 ? 8 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = color('--scene-axis');
         ctx.strokeStyle = color('--scene-axis-rule');
         ctx.lineWidth = 1;
@@ -735,11 +755,9 @@
           ctx.textAlign = align || 'left';
           ctx.fillText(label, end.x + (align === 'right' ? -6 : 6), end.y - 5);
         };
-        axis({ x: -1.58, y: -.43, z: 1.08 }, { x: 1.58, y: -.43, z: 1.08 }, `TIME 0—${(state.duration || 0).toFixed(2)} s`, 'left');
+        axis({ x: -1.58, y: -.43, z: 1.08 }, { x: 1.58, y: -.43, z: 1.08 }, `TIME 0—${state.duration.toFixed(2)} s`, 'left');
         axis({ x: -1.72, y: -.43, z: -.94 }, { x: -1.72, y: -.43, z: .94 }, 'RELATIVE BIN 0—31', 'right');
         axis({ x: -1.72, y: -.37, z: .94 }, { x: -1.72, y: .90, z: .94 }, 'NORMALIZED ENERGY 0—1', 'right');
-
-        const settling = !pointers.size && !reducedMotion && (Math.abs(velocityX) > .0008 || Math.abs(velocityY) > .0008);
         return settling;
       };
 
@@ -750,6 +768,6 @@
     };
   })();
   </script>
-  <script src="/assets/app.js"></script>
+  <script src="/sculpture/assets/live.js"></script>
 </body>
 </html>

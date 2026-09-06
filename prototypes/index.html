@@ -252,27 +252,32 @@
       #evidence { text-align: right; }
     }
     @media (max-width: 640px) {
+      button, select { min-height: 44px; }
       .shell { grid-template-rows: auto minmax(410px, 58dvh) auto; }
       .masthead { height: 52px; padding-inline: 14px; }
       .identity { gap: 8px; }
       .identity strong { font-size: 13px; }
       .prototype-tag { font-size: 8px; }
-      .variant-nav a { padding: 8px 7px; font-size: 12px; }
+      .variant-nav a { min-height: 44px; display: flex; align-items: center; padding: 8px 7px; font-size: 12px; }
       #scene { min-height: 410px; }
       .scene-meta h1 { font-size: 36px; }
       .scene-meta p { max-width: 27ch; }
-      .phase-rail { top: auto; right: auto; left: 16px; bottom: 53px; text-align: left; }
+      .phase-rail { top: auto; right: 16px; left: 16px; bottom: 76px; padding-top: 4px; background: var(--stage); text-align: left; }
       #phase-description { display: none; }
       .view-tools { right: 10px; bottom: 10px; gap: 2px; }
-      .view-tools button { padding-inline: 8px; font-size: 11px; }
-      .view-tools .zoom { width: 30px; }
+      .view-tools button { min-height: 44px; padding-inline: 8px; font-size: 11px; }
+      .view-tools .zoom { width: 44px; }
       #slice-readout { bottom: 16px; max-width: 120px; }
       .console { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px; }
+      .console > * { width: 100%; min-width: 0; }
       .record-cluster { grid-template-columns: 1fr; }
       #run { width: 100%; }
-      .transport { grid-template-columns: auto minmax(80px, 1fr); }
+      .transport { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .transport-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .transport-buttons .secondary { min-width: 0; padding-inline: 8px; }
       .transport > output { display: none; }
       .playback-options { grid-template-columns: auto auto; }
+      .motion-toggle { min-height: 44px; }
       #evidence { grid-column: 1 / -1; text-align: left; }
     }
     @media (prefers-color-scheme: light) {
@@ -549,7 +554,7 @@
         controls.invalidate();
       });
       const endPointer = (event) => {
-        if (pointers.has(event.pointerId) && pointers.size === 1 && !moved) inspectAt(event.clientX, event.clientY, false);
+        if (event.type !== 'pointercancel' && mode === 'inspect' && pointers.has(event.pointerId) && pointers.size === 1 && !moved) inspectAt(event.clientX, event.clientY, false);
         pointers.delete(event.pointerId);
         pinchDistance = 0;
         lastPointer = pointers.size ? [...pointers.values()][0] : null;
@@ -600,8 +605,8 @@
 
         sampleFrames = width < 650 ? 42 : 58;
         const bins = width < 650 ? 21 : 27;
-        const unit = Math.min(width / 4.35, height / 3.25) * zoom;
-        const center = { x: width * .54, y: height * (width < 650 ? .60 : .56) };
+        const unit = Math.min(width / (width < 650 ? 4.8 : 4.35), height / 3.25) * zoom;
+        const center = { x: width * (width < 650 ? .5 : .54), y: height * (width < 650 ? .60 : .56) };
         const cosY = Math.cos(yaw);
         const sinY = Math.sin(yaw);
         const cosP = Math.cos(pitch);

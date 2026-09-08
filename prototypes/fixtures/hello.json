@@ -1,0 +1,25 @@
+{
+  "phrase": "Hello.",
+  "firmware_commit": "offline-neural-tts-demo-v1-12-gcc39597",
+  "sample_rate": 16000,
+  "samples": 22720,
+  "pcm_crc32": "9652986c",
+  "elapsed_us": 12350823,
+  "acoustic_us": 4750712,
+  "vocoder_us": 7477824,
+  "frames": 142,
+  "ids": [
+    0,
+    50,
+    83,
+    54,
+    156,
+    31,
+    4,
+    0
+  ],
+  "audio_url": "/fixture.wav",
+  "source_capture": "runs/improvement-experiments-20260905/normal-acceptance/hello-1",
+  "pcm_sha256": "ca744c4523e2772a6a5d55f328bfa22dc3d6769f1e44758040126f53ac783325",
+  "disclosure": "Recorded ESP32 audio. Intermediate motion and frame reveal are illustrative, not a live trace."
+}

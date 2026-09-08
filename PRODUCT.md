@@ -56,7 +56,7 @@ mode or 22.05 kHz for a legacy preset.
   clock/cache memory and latency measurements are in `docs/improvement-experiments.md`.
   `BUILD_NOTES.md` preserves the legacy bring-up results.
 - The `cc39597` cache/clock checkpoint measured Hello at 12.354423 seconds.
-  The September 8 SRAM/transport benchmark measured 11.772232 seconds with
+  The September 8 normal firmware measured 11.691988 seconds with
   identical PCM. Scope and remaining phone checks are in `docs/audit-followup.md`.
 - No user testimonials, marketing benchmarks, or naturalness claims exist and
   none should be invented.

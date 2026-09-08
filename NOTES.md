@@ -1467,3 +1467,24 @@ rejection. Warmup growth was 532 internal bytes in two blocks and 32 PSRAM bytes
 in two blocks, then stable. `SNT_HQ_ACOUSTIC_SRAM` is selected ON by default with
 PSRAM fallback; rows4 remains OFF. Both configured and source-only full fatal
 validation passed. The normal build is restored after recording the code commit.
+
+Normal firmware `650460b` was rebuilt and flashed with heap tracking OFF, SRAM
+ON, rows4 OFF, profile OFF and the resident20560 cache. The complete strict HQ
+suite passed on the clean commit identity: Hello, 96-byte input, CRLF, the
+250-frame quote and over-limit rejection. The quote is byte-identical to the
+initial repair build. Hello’s three measurements were 11,691,988 / 11,697,592 /
+11,687,600 us, median 11.691988 seconds, 4.686% below the same-session baseline.
+CRC32 remains 2521995372. This is a three-repeat, same-board comparison, not a
+temperature or long-duration stability study. The compiled application is
+5,652,272 bytes and retains 1,818,832 bytes of its application partition.
+
+The original checkout now uses `improvements/audit-gates-runtime`. Original
+DESIGN edits are included with only the requested breakpoint correction; a
+backup remains in stash `bc3a8bfb2993029ad7f26c308b2fcf9c577288c6`. The hook and
+two untracked architecture drafts retain their original SHA-256 hashes.
+
+The final switch suite passed all eight legacy phrase validators, followed by
+exact Hello and “Please read item one.” at 192 frames / 30,720 samples. The longer
+sentence took 15.973645 seconds and is byte-identical to the earlier default
+render. The board remains on normal `650460b`; no diagnostic firmware remains
+flashed. Final source coverage and whitespace checks also passed.

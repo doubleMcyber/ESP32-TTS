@@ -133,3 +133,11 @@ still fail the capture parser. A deliberate 500 ms Mac-reader pause also passed
 on the old VFS, a null reproduction because host buffering can absorb that pause.
 The change addresses a verified source-level loss mechanism; no deterministic
 physical backpressure reproduction is claimed.
+
+The committed normal build `650460b` subsequently passed the full strict HQ
+suite, including the 250-frame quote and over-limit rejection. Hello’s median
+was 11.691988 seconds across three repeats, versus 12.266821 seconds before the
+SRAM/transport changes, with CRC32 2521995372 unchanged. The separate diagnostic
+build showed no retained worker allocations after warmup. Normal firmware has
+heap tracking and rows4 disabled. These are serial measurements; phone/AP and
+long-duration stability acceptance remain outstanding.

@@ -123,7 +123,8 @@ The repair pass separates HQ's 294-frame ceiling from legacy's 184 frames,
 checks the shipped resident cache under sanitizers, and adds browser timeout,
 cancel-wait, and drag handling. See [the findings and remaining work](docs/audit-followup.md).
 Host gates and the physical four-phrase benchmark pass. Conditional acoustic
-SRAM plus checked USB transport gives a Hello median of 11.772 seconds versus
+SRAM plus checked USB transport gives the committed normal build a Hello median
+of 11.692 seconds versus
 12.267 seconds on this session’s baseline, with identical PCM. Device and
 heap-validation receipts are in NOTES.md; live phone/AP checks remain pending.
 

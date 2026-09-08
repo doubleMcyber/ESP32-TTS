@@ -47,39 +47,59 @@ typedef struct {
 #define LAYER(w, s, r, i, stride) {w##U, s##U, r, i, stride, UINT32_MAX}
 #define CACHED_LAYER(w, s, r, i, stride, cache) \
     {w##U, s##U, r, i, stride, cache##U}
+#define RESIDENT_Q8_LAYER_TABLE(X) \
+    X(L_FWC_IN, 67728, 2056, 64, 328, 336) \
+    X(L_FWC_GATE_IN, 101552, 3080, 32, 192, 192) \
+    X(L_G1_IN_A, 113872, 3976, 96, 272, 272) \
+    X(L_G1_REC_A, 186096, 6280, 32, 160, 160) \
+    X(L_G1_GATE_A, 206608, 8328, 16, 160, 160) \
+    X(L_G2_IN_A, 211760, 9032, 48, 240, 240) \
+    X(L_G2_REC_A, 241744, 10760, 24, 128, 128) \
+    X(L_G2_GATE_A, 257136, 12392, 16, 128, 128) \
+    X(L_G3_IN_A, 261264, 12968, 32, 208, 208) \
+    X(L_G3_REC_A, 280240, 14632, 24, 128, 128) \
+    X(L_G3_GATE_A, 295632, 16264, 16, 128, 128) \
+    X(L_SKIP_A, 304144, 17768, 64, 688, 688) \
+    X(L_SKIP_GATE_A, 356400, 18536, 16, 128, 128) \
+    X(L_WAVEFORM, 360528, 19112, 40, 128, 128)
+
+#define DECLARE_RESIDENT_LAYER(name, w, s, r, i, stride) \
+    static const layer_t name = LAYER(w, s, r, i, stride);
+RESIDENT_Q8_LAYER_TABLE(DECLARE_RESIDENT_LAYER)
+#undef DECLARE_RESIDENT_LAYER
+
+enum {
+#define RESIDENT_LAYER_BYTES(name, w, s, r, i, stride) \
+    + (r * stride + HQ_FARGAN_Q8_GUARD_BYTES)
+    RESIDENT_Q8_TABLE_BYTES = 0 RESIDENT_Q8_LAYER_TABLE(RESIDENT_LAYER_BYTES)
+#undef RESIDENT_LAYER_BYTES
+};
+_Static_assert(RESIDENT_Q8_TABLE_BYTES == HQ_FARGAN_RESIDENT_Q8_BYTES,
+               "resident q8 layout constants disagree");
+_Static_assert(HQ_FARGAN_RESIDENT_FLOAT_CACHE_MAX ==
+                   HQ_FARGAN_INTERNAL_CACHE_BYTES -
+                       HQ_FARGAN_RESIDENT_Q8_BYTES -
+                       HQ_FARGAN_MIN_Q8_TILE_BYTES,
+               "resident float-cache boundary disagrees");
 
 static const layer_t L_CONDITION_CONTEXT = LAYER(0, 0, 128, 192, 192);
 static const layer_t L_CONDITION_GAIN = CACHED_LAYER(24592, 516, 1, 80, 80, 0);
 static const layer_t L_CONDITION_INPUT = CACHED_LAYER(24688, 520, 64, 32, 32, 80);
 static const layer_t L_CONDITION_OUTPUT = LAYER(26752, 776, 320, 128, 128);
-static const layer_t L_FWC_IN = LAYER(67728, 2056, 64, 328, 336);
 static const layer_t L_FWC_OUT = CACHED_LAYER(89248, 2312, 192, 64, 64, 2128);
-static const layer_t L_FWC_GATE_IN = LAYER(101552, 3080, 32, 192, 192);
 static const layer_t L_FWC_GATE_OUT = CACHED_LAYER(107712, 3208, 192, 32, 32, 14416);
-static const layer_t L_G1_IN_A = LAYER(113872, 3976, 96, 272, 272);
 static const layer_t L_G1_IN_B = CACHED_LAYER(140000, 4360, 480, 96, 96, 20560);
-static const layer_t L_G1_REC_A = LAYER(186096, 6280, 32, 160, 160);
 static const layer_t L_G1_REC_B = CACHED_LAYER(191232, 6408, 480, 32, 32, 66640);
-static const layer_t L_G1_GATE_A = LAYER(206608, 8328, 16, 160, 160);
 static const layer_t L_G1_GATE_B = CACHED_LAYER(209184, 8392, 160, 16, 16, 82000);
-static const layer_t L_G2_IN_A = LAYER(211760, 9032, 48, 240, 240);
 static const layer_t L_G2_IN_B = CACHED_LAYER(223296, 9224, 384, 48, 48, 84560);
-static const layer_t L_G2_REC_A = LAYER(241744, 10760, 24, 128, 128);
 static const layer_t L_G2_REC_B = CACHED_LAYER(244832, 10856, 384, 24, 32, 102992);
-static const layer_t L_G2_GATE_A = LAYER(257136, 12392, 16, 128, 128);
 static const layer_t L_G2_GATE_B = CACHED_LAYER(259200, 12456, 128, 16, 16, 115280);
-static const layer_t L_G3_IN_A = LAYER(261264, 12968, 32, 208, 208);
 static const layer_t L_G3_IN_B = CACHED_LAYER(267936, 13096, 384, 32, 32, 117328);
-static const layer_t L_G3_REC_A = LAYER(280240, 14632, 24, 128, 128);
 static const layer_t L_G3_REC_B = CACHED_LAYER(283328, 14728, 384, 24, 32, 129616);
-static const layer_t L_G3_GATE_A = LAYER(295632, 16264, 16, 128, 128);
 static const layer_t L_G3_GATE_B = CACHED_LAYER(297696, 16328, 128, 16, 16, 141904);
 static const layer_t L_PITCH_GAINS = CACHED_LAYER(303360, 17752, 4, 192, 192, 143952);
-static const layer_t L_SKIP_A = LAYER(304144, 17768, 64, 688, 688);
 static const layer_t L_SKIP_B = CACHED_LAYER(348192, 18024, 128, 64, 64, 144720);
-static const layer_t L_SKIP_GATE_A = LAYER(356400, 18536, 16, 128, 128);
 static const layer_t L_SKIP_GATE_B = CACHED_LAYER(358464, 18600, 128, 16, 16, 152912);
-static const layer_t L_WAVEFORM = LAYER(360528, 19112, 40, 128, 128);
 
 #ifdef SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT
 #if SNT_HQ_FARGAN_FLOAT_CACHE_LIMIT > HQ_FARGAN_FLOAT_CACHE_BYTES
@@ -89,14 +109,19 @@ static const layer_t L_WAVEFORM = LAYER(360528, 19112, 40, 128, 128);
 #else
 #define FLOAT_CACHE_LIMIT HQ_FARGAN_FLOAT_CACHE_BYTES
 #endif
+#if defined(SNT_HQ_FARGAN_Q8_RESIDENT) && \
+    FLOAT_CACHE_LIMIT > HQ_FARGAN_RESIDENT_FLOAT_CACHE_MAX
+#error "resident q8 layout leaves less than the minimum tile"
+#endif
 
 #ifdef SNT_HQ_FARGAN_Q8_RESIDENT
+#define RESIDENT_LAYER_POINTER(name, w, s, r, i, stride) &name,
 static const layer_t *const s_resident_q8_layers[] = {
-    &L_FWC_IN, &L_FWC_GATE_IN, &L_G1_IN_A, &L_G1_REC_A, &L_G1_GATE_A,
-    &L_G2_IN_A, &L_G2_REC_A, &L_G2_GATE_A, &L_G3_IN_A, &L_G3_REC_A,
-    &L_G3_GATE_A, &L_SKIP_A, &L_SKIP_GATE_A, &L_WAVEFORM,
+    RESIDENT_Q8_LAYER_TABLE(RESIDENT_LAYER_POINTER)
 };
+#undef RESIDENT_LAYER_POINTER
 
+#ifdef USE_SNT_MATVEC
 static const int8_t *resident_q8_weights(const hq_fargan_model *model,
                                          const layer_t *layer)
 {
@@ -105,10 +130,12 @@ static const int8_t *resident_q8_weights(const hq_fargan_model *model,
                            sizeof(s_resident_q8_layers[0]); ++i) {
         const layer_t *candidate = s_resident_q8_layers[i];
         if (candidate == layer) return model->resident_quantized_weights + offset;
-        offset += (size_t)candidate->rows * candidate->stride + 16U;
+        offset += (size_t)candidate->rows * candidate->stride +
+                  HQ_FARGAN_Q8_GUARD_BYTES;
     }
     return NULL;
 }
+#endif
 #endif
 
 #ifdef SNT_HQ_FARGAN_PROFILE
@@ -249,6 +276,49 @@ static float sigmoidf(const hq_fargan_model *model, float value)
     return 1.0f / (1.0f + expf(-value));
 }
 
+static void dense_float_scalar(const float *input, const int8_t *weights,
+                               const float *scales, float *output,
+                               int rows, int inputs, int stride)
+{
+    for (int row = 0; row < rows; ++row) {
+        float accumulator = 0.0f;
+        const int8_t *weight = weights + (size_t)row * stride;
+        for (int column = 0; column < inputs; ++column)
+            accumulator += input[column] * (float)weight[column];
+        output[row] = accumulator * scales[row];
+    }
+}
+
+#if defined(SNT_HQ_FARGAN_FLOAT_ROWS4) || defined(SNT_HQ_FARGAN_TEST)
+static void dense_float_rows4(const float *input, const int8_t *weights,
+                              const float *scales, float *output,
+                              int rows, int inputs, int stride)
+{
+    int row = 0;
+    for (; row + 3 < rows; row += 4) {
+        float accumulator0 = 0.0f, accumulator1 = 0.0f;
+        float accumulator2 = 0.0f, accumulator3 = 0.0f;
+        const int8_t *weight0 = weights + (size_t)row * stride;
+        const int8_t *weight1 = weight0 + stride;
+        const int8_t *weight2 = weight1 + stride;
+        const int8_t *weight3 = weight2 + stride;
+        for (int column = 0; column < inputs; ++column) {
+            const float value = input[column];
+            accumulator0 += value * (float)weight0[column];
+            accumulator1 += value * (float)weight1[column];
+            accumulator2 += value * (float)weight2[column];
+            accumulator3 += value * (float)weight3[column];
+        }
+        output[row] = accumulator0 * scales[row];
+        output[row + 1] = accumulator1 * scales[row + 1];
+        output[row + 2] = accumulator2 * scales[row + 2];
+        output[row + 3] = accumulator3 * scales[row + 3];
+    }
+    dense_float_scalar(input, weights + (size_t)row * stride, scales + row,
+                       output + row, rows - row, inputs, stride);
+}
+#endif
+
 static void dense_float(const hq_fargan_model *model, const layer_t *layer,
                         const float *input, float *output)
 {
@@ -274,13 +344,13 @@ static void dense_float(const hq_fargan_model *model, const layer_t *layer,
 #endif
     const float *scales = (const float *)((const unsigned char *)model->params +
                                           layer->scale_offset);
-    for (int row = 0; row < layer->rows; ++row) {
-        float accumulator = 0.0f;
-        const int8_t *weight = weights + (size_t)row * layer->stride;
-        for (int column = 0; column < layer->inputs; ++column)
-            accumulator += input[column] * (float)weight[column];
-        output[row] = accumulator * scales[row];
-    }
+#ifdef SNT_HQ_FARGAN_FLOAT_ROWS4
+    dense_float_rows4(input, weights, scales, output, layer->rows,
+                      layer->inputs, layer->stride);
+#else
+    dense_float_scalar(input, weights, scales, output, layer->rows,
+                       layer->inputs, layer->stride);
+#endif
 #ifdef SNT_HQ_FARGAN_PROFILE
     profile_compute(layer, cached ? PROFILE_FLOAT_CACHE : PROFILE_FLASH,
                     profile_started);
@@ -309,14 +379,16 @@ static void dense_quantized(const hq_fargan_model *model, const layer_t *layer,
     const int8_t *resident_weights = NULL;
 #endif
     const int use_tile = !resident_weights && model->quantized_tile &&
-                         model->quantized_tile_bytes >= layer->stride + 16U;
+                         model->quantized_tile_bytes >=
+                             layer->stride + HQ_FARGAN_Q8_GUARD_BYTES;
     if (resident_weights) {
         snt_matvec_s8_f32(quantized, resident_weights, (const float *)(
                           (const unsigned char *)model->params + layer->scale_offset),
                           output, layer->rows, layer->stride);
     } else if (use_tile) {
-        const size_t rows_per_tile = (model->quantized_tile_bytes - 16U) /
-                                     layer->stride;
+        const size_t rows_per_tile =
+            (model->quantized_tile_bytes - HQ_FARGAN_Q8_GUARD_BYTES) /
+            layer->stride;
         for (size_t row = 0; row < layer->rows; row += rows_per_tile) {
             size_t rows = layer->rows - row;
             if (rows > rows_per_tile) rows = rows_per_tile;
@@ -326,7 +398,8 @@ static void dense_quantized(const hq_fargan_model *model, const layer_t *layer,
 #endif
             memcpy(model->quantized_tile, model->weights + layer->weight_offset +
                    row * layer->stride, bytes);
-            memset(model->quantized_tile + bytes, 0, 16U);
+            memset(model->quantized_tile + bytes, 0,
+                   HQ_FARGAN_Q8_GUARD_BYTES);
 #ifdef SNT_HQ_FARGAN_PROFILE
             profile_copy(layer, copy_started, bytes, 0);
 #endif
@@ -593,15 +666,13 @@ int hq_fargan_cache_float_weights(hq_fargan_model *model,
 #endif
     if (!cache || cache_bytes < HQ_FARGAN_FLOAT_CACHE_BYTES)
         return HQ_FARGAN_INVALID;
-    size_t resident_bytes = 0;
-    for (size_t i = 0; i < sizeof(s_resident_q8_layers) /
-                           sizeof(s_resident_q8_layers[0]); ++i)
-        resident_bytes += (size_t)s_resident_q8_layers[i]->rows *
-                          s_resident_q8_layers[i]->stride + 16U;
+    const size_t resident_bytes = HQ_FARGAN_RESIDENT_Q8_BYTES;
     unsigned char *resident = align16_ptr((unsigned char *)cache + FLOAT_CACHE_LIMIT);
     const size_t resident_offset = (uintptr_t)resident - (uintptr_t)cache;
     if (resident_offset > cache_bytes ||
-        resident_bytes > cache_bytes - resident_offset)
+        resident_bytes > cache_bytes - resident_offset ||
+        HQ_FARGAN_MIN_Q8_TILE_BYTES >
+            cache_bytes - resident_offset - resident_bytes)
         return HQ_FARGAN_INVALID;
 #else
     if (!model || !model->weights || !cache ||
@@ -637,11 +708,11 @@ int hq_fargan_cache_float_weights(hq_fargan_model *model,
         const uint64_t copy_started = profile_now_us();
 #endif
         memcpy(cursor, model->weights + layer->weight_offset, bytes);
-        memset(cursor + bytes, 0, 16U);
+        memset(cursor + bytes, 0, HQ_FARGAN_Q8_GUARD_BYTES);
 #ifdef SNT_HQ_FARGAN_PROFILE
         profile_copy(layer, copy_started, bytes, 1);
 #endif
-        cursor += bytes + 16U;
+        cursor += bytes + HQ_FARGAN_Q8_GUARD_BYTES;
     }
 #endif
 #ifdef SNT_HQ_FARGAN_Q8_TILE

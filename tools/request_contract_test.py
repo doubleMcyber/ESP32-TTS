@@ -75,23 +75,42 @@ with tempfile.TemporaryDirectory(prefix="esp32-request-contract-") as directory:
     extracted.write_text("\n\n".join(extract_function(source, m) for m in MARKERS))
     (temporary / "freertos").mkdir()
     (temporary / "freertos/FreeRTOS.h").write_text("")
-    binary = temporary / "request_contract_test"
-    catalog_path = args.catalog_out or temporary / "catalog.json"
     compiler = os.environ.get("CC", "cc")
-    subprocess.run(
-        [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
-         "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
-         "-I", str(temporary), "-I", str(ROOT / "main"),
-         str(HARNESS), "-o", str(binary)], check=True)
-    subprocess.run([str(binary), str(catalog_path)], check=True)
-    catalog = json.loads(catalog_path.read_text())
-    assert catalog["text_input"]["max_bytes"] == 96
-    assert set(catalog["models"]) == {"legacy", "hq"}
-    for model_id, artifact_count in (("legacy", 2), ("hq", 5)):
-        model = catalog["models"][model_id]
-        assert model["id"] == model_id and model["sample_rate"] > 0
-        assert len(model["artifacts"]) == artifact_count
-        assert all(a["bytes"] > 0 and len(a["sha256"]) == 64
-                   for a in model["artifacts"])
+
+    def build_and_run(name, defines, catalog_path):
+        binary = temporary / f"request_contract_test-{name}"
+        subprocess.run(
+            [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
+             "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+             *defines, "-I", str(temporary), "-I", str(ROOT / "main"),
+             str(HARNESS), "-o", str(binary)], check=True)
+        subprocess.run([str(binary), str(catalog_path)], check=True)
+        return json.loads(catalog_path.read_text())
+
+    def check_catalog(catalog, simd, dual_core):
+        text = catalog["text_input"]
+        assert text["max_bytes"] == 96
+        assert text["max_frames"] == 294
+        assert text["frame_samples"] == 160
+        assert set(catalog["models"]) == {"legacy", "hq"}
+        for model_id, artifact_count in (("legacy", 2), ("hq", 5)):
+            model = catalog["models"][model_id]
+            assert model["id"] == model_id and model["sample_rate"] > 0
+            assert model["max_frames"] == (184 if model_id == "legacy" else 294)
+            assert model["simd"] is simd
+            assert model["dual_core"] is (dual_core if model_id == "legacy" else False)
+            assert len(model["artifacts"]) == artifact_count
+            assert all(a["bytes"] > 0 and len(a["sha256"]) == 64
+                       for a in model["artifacts"])
+
+    scalar_path = temporary / "catalog-scalar.json"
+    scalar = build_and_run("scalar", [], scalar_path)
+    check_catalog(scalar, False, False)
+    catalog_path = args.catalog_out or temporary / "catalog-production.json"
+    production = build_and_run(
+        "production", ["-DESP_PLATFORM", "-DSNT_HQ_FARGAN_Q8_TILE",
+                       "-DSNT_PIPERLITE_Q8_PARALLEL"],
+        catalog_path)
+    check_catalog(production, True, True)
     if args.catalog_out:
         print(f"catalog_json={args.catalog_out}")

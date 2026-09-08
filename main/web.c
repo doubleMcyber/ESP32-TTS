@@ -24,7 +24,13 @@
 #include "model/hq_manifest.h"
 #include "text_input.h"
 
-#define SNT_MAX_HTTP_SAMPLES (SNT_MAX_DYNAMIC_FRAMES * 256U)
+#define SNT_LEGACY_MAX_HTTP_SAMPLES (SNT_LEGACY_MAX_FRAMES * 256U)
+#define SNT_HQ_MAX_HTTP_SAMPLES \
+    (SNT_HQ_MAX_FRAMES * HQ_FARGAN_FRAME_SAMPLES)
+#define SNT_MAX_HTTP_SAMPLES                                           \
+    (SNT_LEGACY_MAX_HTTP_SAMPLES > SNT_HQ_MAX_HTTP_SAMPLES            \
+         ? SNT_LEGACY_MAX_HTTP_SAMPLES                                \
+         : SNT_HQ_MAX_HTTP_SAMPLES)
 #define SNT_WAV_HEADER_BYTES 44U
 #define SNT_WAV_CAPACITY \
     (SNT_WAV_HEADER_BYTES + SNT_MAX_HTTP_SAMPLES * sizeof(int16_t))
@@ -32,6 +38,11 @@
 #define SNT_DYNAMIC_PHRASE_ID (-1)
 #define SNT_COMPLETED_RUNS 4U
 #define SNT_MAX_RECV_TIMEOUTS 2U
+
+_Static_assert(SNT_MAX_HTTP_SAMPLES >= SNT_LEGACY_MAX_HTTP_SAMPLES,
+               "HTTP buffer is too small for legacy audio");
+_Static_assert(SNT_MAX_HTTP_SAMPLES >= SNT_HQ_MAX_HTTP_SAMPLES,
+               "HTTP buffer is too small for HQ audio");
 
 extern const unsigned char index_html_start[] asm("_binary_index_html_start");
 extern const unsigned char index_html_end[] asm("_binary_index_html_end");
@@ -201,23 +212,44 @@ static esp_err_t index_handler(httpd_req_t *request)
 
 static int format_model(char *out, size_t capacity, bool hq)
 {
+#ifdef ESP_PLATFORM
+    const char *const legacy_simd = "true";
+#else
+    const char *const legacy_simd = "false";
+#endif
+#if (defined(ESP_PLATFORM) || defined(SNT_HQ_FARGAN_HOST_MATVEC)) && \
+    defined(SNT_HQ_FARGAN_Q8_TILE)
+    const char *const hq_simd = "true";
+#else
+    const char *const hq_simd = "false";
+#endif
+#ifdef SNT_PIPERLITE_Q8_PARALLEL
+    const char *const legacy_dual_core = "true";
+#else
+    const char *const legacy_dual_core = "false";
+#endif
     if (!hq)
         return snprintf(out, capacity,
             "{\"id\":\"legacy\",\"name\":\"Legacy sanoTTS\",\"sample_rate\":%u,"
-            "\"kernel_path\":\"%s\",\"simd\":true,\"dual_core\":true,"
+            "\"max_frames\":%u,\"frame_samples\":256,\"kernel_path\":\"%s\","
+            "\"simd\":%s,\"dual_core\":%s,"
             "\"artifacts\":[{\"name\":\"Frontend\",\"bytes\":%u,\"sha256\":\"%s\"},"
             "{\"name\":\"Decoder\",\"bytes\":%u,\"sha256\":\"%s\"}]}",
-            SNT_SAMPLE_RATE, SNT_KERNEL_PATH, SNT_FRONT_BYTES, SNT_FRONT_SHA256,
+            SNT_SAMPLE_RATE, SNT_LEGACY_MAX_FRAMES, SNT_KERNEL_PATH,
+            legacy_simd, legacy_dual_core,
+            SNT_FRONT_BYTES, SNT_FRONT_SHA256,
             SNT_MODEL_BYTES, SNT_MODEL_SHA256);
     return snprintf(out, capacity,
         "{\"id\":\"hq\",\"name\":\"Width-64 / FARGAN\",\"sample_rate\":%u,"
-        "\"kernel_path\":\"%s\",\"simd\":false,\"dual_core\":false,"
+        "\"max_frames\":%u,\"frame_samples\":%u,\"kernel_path\":\"%s\","
+        "\"simd\":%s,\"dual_core\":false,"
         "\"artifacts\":[{\"name\":\"Acoustic weights\",\"bytes\":%u,\"sha256\":\"%s\"},"
         "{\"name\":\"Acoustic parameters\",\"bytes\":%u,\"sha256\":\"%s\"},"
         "{\"name\":\"Vocoder weights\",\"bytes\":%u,\"sha256\":\"%s\"},"
         "{\"name\":\"Vocoder parameters\",\"bytes\":%u,\"sha256\":\"%s\"},"
         "{\"name\":\"Activation LUT\",\"bytes\":%u,\"sha256\":\"%s\"}]}",
-        SNT_HQ_SAMPLE_RATE, SNT_HQ_KERNEL_PATH,
+        SNT_HQ_SAMPLE_RATE, SNT_HQ_MAX_FRAMES, HQ_FARGAN_FRAME_SAMPLES,
+        SNT_HQ_KERNEL_PATH, hq_simd,
         HQ_ACOUSTIC_WEIGHT_BYTES, SNT_HQ_ACOUSTIC_WEIGHTS_SHA256,
         HQ_ACOUSTIC_PARAM_BYTES, SNT_HQ_ACOUSTIC_PARAMS_SHA256,
         HQ_FARGAN_WEIGHT_BYTES, SNT_HQ_VOCODER_WEIGHTS_SHA256,
@@ -235,13 +267,14 @@ static esp_err_t catalog_handler(httpd_req_t *request)
         "{\"firmware_commit\":\"%s\","
         "\"text_input\":{\"endpoint\":\"/api/speak-text\","
         "\"content_type\":\"text/plain\",\"max_bytes\":%u,"
-        "\"max_ids\":%u,\"max_frames\":%u,\"sample_rate\":%u,"
+        "\"max_ids\":%u,\"max_frames\":%u,\"frame_samples\":%u,"
+        "\"sample_rate\":%u,"
         "\"model\":\"width64-lowrank-fargan\",\"ascii_only\":true},"
         "\"hq_phrases\":[{\"text\":\"Hello.\",\"expected_frames\":142}],"
         "\"models\":{\"legacy\":",
         FIRMWARE_COMMIT,
-        SNT_TEXT_MAX_BYTES, SNT_TEXT_ID_CAP, SNT_MAX_DYNAMIC_FRAMES,
-        SNT_HQ_SAMPLE_RATE);
+        SNT_TEXT_MAX_BYTES, SNT_TEXT_ID_CAP, SNT_HQ_MAX_FRAMES,
+        HQ_FARGAN_FRAME_SAMPLES, SNT_HQ_SAMPLE_RATE);
     if (n < 0 || n >= (int)sizeof(chunk) ||
         httpd_resp_send_chunk(request, chunk, n) != ESP_OK) {
         return ESP_FAIL;
@@ -357,7 +390,7 @@ static void run_worker_job(void)
         for (int i = 0; i < count; ++i) ids[i] = g2p_ids[i];
         s_job.id_count = count;
         s_job.ids_fnv1a32 = ids_fnv1a32(ids, count);
-        run_result = snt_run_ids_hq(ids, count, SNT_MAX_DYNAMIC_FRAMES,
+        run_result = snt_run_ids_hq(ids, count, SNT_HQ_MAX_FRAMES,
                                     http_pcm_callback, &sink, &s_job.metrics, 0);
     }
 
@@ -391,9 +424,15 @@ static esp_err_t send_job_error(httpd_req_t *request, web_result_t result)
     case WEB_RESULT_INVALID_INPUT:
         return send_json_error(request, "422 Unprocessable Content",
                                "phoneme sequence failed validation");
-    case WEB_RESULT_FRAME_LIMIT:
+    case WEB_RESULT_FRAME_LIMIT: {
+        char message[64];
+        const int n = snprintf(message, sizeof(message),
+                               "synthesis exceeds the %u frame limit",
+                               SNT_HQ_MAX_FRAMES);
+        if (n < 0 || n >= (int)sizeof(message)) return ESP_FAIL;
         return send_json_error(request, "422 Unprocessable Content",
-                               "synthesis exceeds the 184 frame limit");
+                               message);
+    }
     case WEB_RESULT_CONTRACT:
         return send_json_error(request, HTTPD_500,
                                "phrase duration contract mismatch");
@@ -499,7 +538,7 @@ static esp_err_t speak_handler(httpd_req_t *request)
     if (!phrase) return send_json_error(request, HTTPD_404, "unknown phrase id");
 
     if (phrase->expected_frames <= 0 ||
-        phrase->expected_frames > SNT_MAX_DYNAMIC_FRAMES) {
+        phrase->expected_frames > SNT_LEGACY_MAX_FRAMES) {
         return send_json_error(request, "422 Unprocessable Content",
                                "phrase exceeds the device duration limit");
     }

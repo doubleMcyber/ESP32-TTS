@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HELLO = "Hello."
+OVER_LIMIT = "This deliberately longer sentence should exceed the acoustic frame limit."
 HELLO_IDS = [0, 50, 83, 54, 156, 31, 4, 0]
 FRAMES, SAMPLES, CRC32 = 142, 22720, 2521995372
 KERNEL = "width64-q8-f32-lowrank-fargan-lut"
@@ -92,7 +93,7 @@ def save_wav(path, pcm):
         shape = (check.getframerate(), check.getnchannels(), check.getsampwidth(), check.getnframes())
         if shape != (16000, 1, 2, len(pcm) // 2) or check.readframes(shape[3]) != pcm: raise AcceptanceError("saved WAV does not match 16 kHz mono PCM16 input")
 def capture(serial, transport, directory, text, ending, hashes, timeout, exact,
-            diagnostics, allow_frame_limit=False):
+            diagnostics, allow_frame_limit=False, *, expect_frame_limit=False):
     directory.mkdir()
     nonce = secrets.token_hex(8)
     result = {"accepted": False, "nonce": nonce, "text": text,
@@ -151,9 +152,10 @@ def capture(serial, transport, directory, text, ending, hashes, timeout, exact,
         stack = stack_headroom(parser.serial_log[post_at:])
         result.update(begin=begin, ids=ids, task_heap=checkpoints, stack_free_min=stack)
         if error:
-            if not allow_frame_limit or error["error"] != "HQ frame limit": raise AcceptanceError(f"device ERROR: {error['error']}")
+            if not (allow_frame_limit or expect_frame_limit) or error["error"] != "HQ frame limit": raise AcceptanceError(f"device ERROR: {error['error']}")
             result.update(accepted=True, outcome="frame_limit", device_error=error)
         else:
+            if expect_frame_limit: raise AcceptanceError("over-limit phrase unexpectedly produced audio")
             if end is None or not pcm: raise AcceptanceError("successful result lacks END or PCM")
             save_wav(directory / "audio.wav", bytes(pcm))
             crc, totals = check_end(end, nonce, bytes(pcm), begin["id_count"], exact)
@@ -243,7 +245,7 @@ def main(argv=None):
             def run(name, text=HELLO, ending=b"\n", exact=True, limit=False, recover=False):
                 nonlocal identity, baseline
                 result = capture(serial, transport, output / name, text, ending, hashes,
-                                 args.timeout, exact, args.heap_diagnostics, limit)
+                                 args.timeout, exact, args.heap_diagnostics, expect_frame_limit=limit)
                 summary.setdefault("runs", {})[name] = result
                 try:
                     found = (result["begin"]["firmware_commit"], result["begin"]["boot_id"])
@@ -267,7 +269,9 @@ def main(argv=None):
             summary["repeat_crc_equal"] = len(set(summary["measured_crc32"])) == 1
             if not args.heap_diagnostics:
                 print("memory acceptance: NOT MEASURED (use --heap-diagnostics with matching firmware)")
-            run("quote-backslash", 'Quote: "Hello" \\ test.', exact=False, limit=True,
+            run("quote-backslash", 'Quote: "Hello" \\ test.', exact=False,
+                recover=args.heap_diagnostics)
+            run("frame-limit", OVER_LIMIT, exact=False, limit=True,
                 recover=args.heap_diagnostics)
             if args.heap_diagnostics:
                 summary["memory_acceptance"] = "PASS: SNT-SERIAL WORKER-OWNED ALLOCATIONS"

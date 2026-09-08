@@ -5,13 +5,15 @@
 #include <stdint.h>
 
 #include "freertos/FreeRTOS.h"
+#include "hq_fargan.h"
 #include "phrases.h"
 
-#define SNT_ARENA_BYTES (160U * 1024U)
+#define SNT_ARENA_BYTES HQ_FARGAN_INTERNAL_CACHE_BYTES
 #define SNT_WORKER_STACK_BYTES (64U * 1024U)
 #define SNT_SAMPLE_RATE 22050U
 #define SNT_MAX_PCM_BLOCK_SAMPLES 1280
-#define SNT_MAX_DYNAMIC_FRAMES 184
+#define SNT_LEGACY_MAX_FRAMES 184
+#define SNT_HQ_MAX_FRAMES 294
 #define SNT_FRONT_BYTES 280288U
 #define SNT_MODEL_BYTES 399544U
 #define SNT_FRONT_SHA256 \

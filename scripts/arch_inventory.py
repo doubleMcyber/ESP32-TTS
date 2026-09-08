@@ -57,10 +57,12 @@ CONFIG_KEYS = (
     "CONFIG_ESPTOOLPY_FLASHMODE_QIO",
     "CONFIG_ESPTOOLPY_FLASHMODE",
     "CONFIG_ESPTOOLPY_FLASHFREQ",
+    "CONFIG_ESPTOOLPY_FLASHFREQ_80M",
     "CONFIG_PARTITION_TABLE_OFFSET",
     "CONFIG_SPIRAM_MODE_QUAD",
     "CONFIG_SPIRAM_TYPE_ESPPSRAM16",
     "CONFIG_SPIRAM_SPEED",
+    "CONFIG_SPIRAM_SPEED_80M",
     "CONFIG_SPIRAM_USE_MALLOC",
     "CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL",
     "CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL",
@@ -339,6 +341,16 @@ def check_coverage(path: Path) -> tuple[bool, dict[str, Any]]:
     if not isinstance(claims, list):
         return False, {"error": "coverage claims must be a list"}
 
+    optional = data.get("optional_paths", {})
+    if not isinstance(optional, dict) or any(
+        not isinstance(name, str) or not name or
+        not isinstance(reason, str) or not reason.strip()
+        for name, reason in optional.items()
+    ):
+        return False, {"error": "optional_paths must map paths to nonempty reasons"}
+    unavailable: dict[str, str] = {}
+    declared: set[str] = set()
+
     owners: dict[str, list[str]] = {name: [] for name in inputs}
     errors: list[str] = []
     node_names: set[str] = set()
@@ -361,11 +373,18 @@ def check_coverage(path: Path) -> tuple[bool, dict[str, Any]]:
             if not isinstance(item, str):
                 errors.append(f"claim {node} has a non-string path")
                 continue
+            declared.add(item)
             matched = expand_claim(item, inputs)
             if not matched:
-                errors.append(f"claim {node} path matches no input: {item}")
+                if item in optional and not (REPO_ROOT / item).exists():
+                    unavailable[item] = optional[item]
+                else:
+                    errors.append(f"claim {node} path matches no input: {item}")
             for name in matched:
                 owners[name].append(node)
+
+    for item in optional.keys() - declared:
+        errors.append(f"optional path has no ownership claim: {item}")
 
     unclaimed = sorted(name for name, nodes in owners.items() if not nodes)
     multiply_claimed = {
@@ -376,6 +395,7 @@ def check_coverage(path: Path) -> tuple[bool, dict[str, Any]]:
         "input_files": len(inputs),
         "claimed_once": sum(len(nodes) == 1 for nodes in owners.values()),
         "unclaimed": unclaimed,
+        "unavailable_optional": dict(sorted(unavailable.items())),
         "multiply_claimed": multiply_claimed,
         "errors": errors,
         "command": "python3 scripts/arch_inventory.py --check",

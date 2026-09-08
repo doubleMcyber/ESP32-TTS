@@ -10,7 +10,7 @@ display, and speaker.
 Runtime operation uses no cloud service, browser speech synthesis, browser
 WASM inference, prerecorded sentence, or upstream internet connection. This
 is constrained neural TTS. HQ accepts up to 96 printable ASCII bytes, 80 IDs,
-and 184 generated frames (1.84 seconds). `Hello.` is the qualified HQ preset;
+and 294 generated frames (2.94 seconds). `Hello.` is the qualified HQ preset;
 longer text can exceed the frame limit even within the byte limit. The eight
 legacy presets use their original IDs and durations. HQ remains slower than
 real time. The current clock/cache experiment reduced Hello synthesis from
@@ -26,8 +26,9 @@ real time. The current clock/cache experiment reduced Hello synthesis from
 - 163,840-byte internal-SRAM inference arena
 - Native USB Serial/JTAG for the independent capture path
 
-Model provenance, checksums, board inventory, memory maps, and physical results
-are recorded in [BUILD_NOTES.md](BUILD_NOTES.md).
+Current blob checksums and provenance are in [the model manifest](main/model/manifest.json).
+Clock/cache measurements are in [the experiment record](docs/improvement-experiments.md).
+[BUILD_NOTES.md](BUILD_NOTES.md) preserves the earlier legacy bring-up results.
 
 ## Build and flash
 
@@ -114,3 +115,21 @@ The complete two-phrase, three-cold-boot acceptance and video sequence is in
 These physical results describe the accepted legacy release. They do not
 validate later HQ or request-handling changes. See `NOTES.md` for the current
 implementation's checks and outstanding device acceptance.
+
+
+## September 8 audit follow-up
+
+The repair pass separates HQ's 294-frame ceiling from legacy's 184 frames,
+checks the shipped resident cache under sanitizers, and adds browser timeout,
+cancel-wait, and drag handling. See [the findings and remaining work](docs/audit-followup.md).
+Host gates and the physical four-phrase benchmark pass. Conditional acoustic
+SRAM plus checked USB transport gives a Hello median of 11.772 seconds versus
+12.267 seconds on this session’s baseline, with identical PCM. Device and
+heap-validation receipts are in NOTES.md; live phone/AP checks remain pending.
+
+`SNT_HQ_FARGAN_FLOAT_ROWS4` is an OFF-by-default loop experiment. Its unsanitized
+Apple Clang `-O2` direct comparison is not byte-identical, despite passing the
+sanitized check. Do not enable it as a qualified speed improvement without
+checking target PCM and timing. Its two completed device Hello runs were
+slower than the baseline; the incomplete sweep is retained in the evidence. Resident prefixes above 22,352 bytes are rejected
+to preserve at least 208 bytes of q8 SIMD staging.

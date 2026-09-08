@@ -1348,3 +1348,122 @@ review logs, and a SHA-256 inventory. The Mac HTTP catalog probe still timed out
 after four seconds. Phone HTTP busy/disconnect and HTTP/serial concurrency are
 unverified. The board is idle on the normal winner. Original user files remain
 unchanged; the new feature branch is `improvements/hq-speed-experiments`.
+
+
+## 2026-09-08: audit follow-up repair pass
+
+The user supplied the HQ speed-branch audit and authorized Astra/Sol implementers.
+Three isolated Sol implementation lanes handled gates, runtime, and browser
+reliability. The integration started at `b58ef67`. Scope: close reproduced gate
+holes, make execution/memory labels truthful, separate HQ and legacy frame
+limits, and fix browser timeout/drag ownership. The full speculative roadmap
+was not treated as a request to land every architecture change at once.
+
+The exact vocoder gate now rejects NaN/Inf and silence. The LUT diagnostic keeps
+its original numerical failure thresholds, checks the activation table, and
+accepts only the recorded narrow diagnostic envelope. Corrupt-table and
+unrelated-numerical-failure mutations are rejected. Default fatal sanitizers
+exercise production resident20560, resident22352 and TILE-only20560 caches in
+exact and LUT modes. A shared layout declaration is statically checked; the
+maximum resident prefix preserves a 208-byte SIMD tile. Init validates the
+arena layout and every HQ request still rebuilds cache under the shared mutex.
+
+HQ now permits 294 frames; legacy retains 184. The catalog supplies frame/sample
+limits and truthful execution flags. Host prediction preserves Hello's 142-frame
+features and durations byte for byte at both limits. The quote/backslash phrase
+predicts 250 frames, and the new explicit over-limit phrase predicts 457 frames
+and is rejected at 294. Physical capture now requires successful quoted text
+and an actual rejection for the separate over-limit case. Physical captures subsequently accepted the 250-frame quote and the 192-frame
+sentence “Please read item one.”, while rejecting the separate over-limit case.
+
+Four-row float multiplication is available under `SNT_HQ_FARGAN_FLOAT_ROWS4`,
+OFF by default. Random/tail and real-layer sanitized `-O1` and `-O2` host comparisons are
+byte-identical. The unsanitized Apple Clang `-O2` direct comparison fails.
+Compiler contraction/vectorization needs investigation. This null result is retained; the
+experiment is not qualified as compiler-independent or device-exact.
+Pinned ESP-IDF 6.0.2 builds passed both OFF and ON. No speed gain is claimed;
+The subsequent board experiment is recorded below. PHY NVS storage is disabled to match
+the existing partition table. Full RF calibration remains; its boot behavior
+booted successfully in subsequent serial captures; AP behavior remains untested. The current external-stack option remains enabled.
+
+The browser reads catalog limits, bounds catalog/synthesis waits to 10/60 seconds,
+and offers cancellation of the browser wait. Firmware work may continue and a
+retry may get 409. Active request identity prevents stale responses and autoplay
+completion from changing a newer request. Dragging previews PCM and seeks once
+on release; keyboard seeks remain immediate. Stage text and aria-current expose
+state without relying on color. Arena labels distinguish HQ reservation from
+legacy's measured high-water mark. The previous WAV is still cleared when a new
+request starts; retaining it is a separate interaction change.
+
+Chromium 153.0.8010.12 and WebKit 26.6 passed real pointer dragging, keyboard
+seeking, cancellation/retry, synthesis timeout, and catalog timeout with zero
+page errors at a 390 × 844 viewport. They replayed the existing physical Hello
+WAV through an owned local HTTP fixture server. The initial fixture omitted
+HTTP sample_rate metadata, then attempted pointer input below the viewport and
+a timed reply that raced button scrolling; those harness issues were corrected
+before the final checks. This is browser-engine coverage, not iPhone or live AP
+acceptance.
+
+Source-only architecture coverage now reports the absent optional local hook
+and generated ESP-NN dependency, while enforcing ownership if present. Current
+clock choice symbols are inventoried. PRODUCT/README and the current demo
+procedure point at HQ evidence, while legacy records retain their dates.
+The existing user DESIGN edits are preserved in this patch with the actual
+959 px breakpoint. The two large untracked architecture drafts remain untouched.
+[The follow-up report](docs/audit-followup.md) records remaining findings and
+why the acoustic SRAM and spectral-quality proposals need further measurement.
+
+The user connected the board after the initial host-only pass. The subsequent
+device receipts below supersede that initial limitation. HTTP busy/disconnect,
+HTTP-plus-serial concurrency, and iPhone listening remain unverified: the Mac’s
+request to 192.168.4.1 returned an eero block page, not the firmware catalog.
+
+
+Integration receipt: `python3 tools/validate.py`, artifact verification, request
+contracts, capture self-test, configured-tree architecture coverage, and
+`git diff --check` passed. The default `-O2` host renderer remains byte-identical
+to the base in exact-tanh and LUT modes. Final browser checks passed after the
+state/arena labeling changes. All evidence, including the failed rows4 comparison,
+is preserved locally under `runs/audit-followup-20260908/`. Four original user
+file hashes were checked before integration and were unchanged.
+
+Device experiment receipt, same board on `/dev/cu.usbmodem2101`:
+
+- Initial repair baseline: full strict HQ capture passed, including the quote
+  (250 frames, 40,000 samples), the 457-frame rejection and repeated Hello.
+  Hello median 12,266,821 us, CRC32 2521995372. All eight legacy phrases passed,
+  followed by exact Hello and “Please read item one.” (192 frames, 30,720 samples).
+- Rows4: warmup 12,792,565 us and first measured Hello 12,794,638 us, exact CRC.
+  The next capture truncated in its first PCM frame. No complete median or
+  phrase-suite acceptance exists; this slower experiment remains OFF.
+- Acoustic SRAM alone: three exact Hello runs had median 11,803,201 us, 3.779%
+  faster than the session baseline. PSRAM workspace fell from 379,872 to 227,280
+  bytes. A later Marlon capture also truncated after successful inference.
+- The shared failure led to the USB VFS diagnosis in docs/audit-followup.md.
+  Binary frames now bypass that lossy text adapter using checked driver writes
+  and a checked drain. A 500 ms host-read pause passed on the old path, so it is
+  explicitly a null reproducer. The nominal two-second frame budget is soft,
+  and transmitted bytes cannot be rolled back after disconnect.
+- SRAM plus the transport fix passed the complete benchmark with byte-identical
+  Hello/Marlon/rural/why PCM against the accepted baseline. Hello measurements
+  11,772,652 / 11,768,154 / 11,772,232 us give a median of 11,772,232 us,
+  4.032% faster than this session’s baseline. This combined result does not
+  attribute the transport difference to acoustic math.
+
+The initial repair’s separate heap-diagnostic suite passed with zero retained
+serial-worker allocations on every measured post-warmup checkpoint, including the longer quote and
+rejection. Global heap totals are reported only, not treated as a leak gate.
+The final SRAM/transport allocation suite and restored normal firmware receipt
+follow below. These checks exclude HTTP-server allocation ownership.
+
+Three independent read-only Claude reviews passed the repair, acoustic arena
+placement and USB transport change. The last review executed the new sanitized
+serial writer test and checked the vendor driver’s timeout/queue semantics.
+`python3 tools/validate.py` also passed with that new fatal test included.
+
+The final SRAM/USB heap suite passed with zero post-warmup worker allocation
+deltas, exact Hello, byte-identical 250-frame quote, and the expected frame-limit
+rejection. Warmup growth was 532 internal bytes in two blocks and 32 PSRAM bytes
+in two blocks, then stable. `SNT_HQ_ACOUSTIC_SRAM` is selected ON by default with
+PSRAM fallback; rows4 remains OFF. Both configured and source-only full fatal
+validation passed. The normal build is restored after recording the code commit.

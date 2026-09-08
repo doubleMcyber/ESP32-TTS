@@ -96,5 +96,9 @@
       "path": "README.md and project planning notes",
       "reason": "Authored evidence and intent are cited but are not executable system inputs."
     }
-  ]
+  ],
+  "optional_paths": {
+    ".pre-commit-config.yaml": "Local untracked hook configuration; included in coverage whenever present.",
+    "managed_components/espressif__esp-nn": "Pinned dependency populated by ESP-IDF configure; absent in a source-only checkout."
+  }
 }

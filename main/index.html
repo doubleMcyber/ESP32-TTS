@@ -804,19 +804,19 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         <select id="phrase" disabled>
           <option>Loading phrase table</option>
         </select>
-        <p id="mode-guidance" class="helper">HQ supports short text, up to 1.84 seconds of generated audio. Start with Hello.</p>
+        <p id="mode-guidance" class="helper">Loading HQ limits from the device.</p>
         <label for="speech-text">Text to synthesize</label>
-        <textarea id="speech-text" maxlength="96" required aria-describedby="text-guidance" disabled></textarea>
+        <textarea id="speech-text" required aria-describedby="text-guidance" disabled></textarea>
         <div id="text-guidance" class="input-meta">
           <span id="text-hint">Printable English ASCII; shorter inputs work best.</span>
-          <span id="text-count">0 / 96</span>
+          <span id="text-count">0 / —</span>
         </div>
         <button id="synthesize" type="button" disabled>Synthesize and play</button>
 
         <ol class="states" aria-label="Synthesis state" aria-live="polite">
-          <li id="state-0"><span>REQUEST READY</span><small>bounded text</small></li>
-          <li id="state-1"><span>ON-DEVICE SYNTHESIS</span><small id="state-work-detail">eSpeak-ng + neural</small></li>
-          <li id="state-2"><span>WAV READY</span><small>mono PCM16</small></li>
+          <li id="state-0"><span>REQUEST READY</span><small>bounded text · <span id="state-status-0">pending</span></small></li>
+          <li id="state-1"><span>ON-DEVICE SYNTHESIS</span><small><span id="state-work-detail">eSpeak-ng + neural</span> · <span id="state-status-1">pending</span></small></li>
+          <li id="state-2"><span>WAV READY</span><small>mono PCM16 · <span id="state-status-2">pending</span></small></li>
         </ol>
 
         <p id="error" class="error" role="alert" hidden></p>
@@ -963,7 +963,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
             <dt>Synthesis wall time</dt><dd id="wall" class="pending">Not run</dd>
             <dt>Browser request elapsed</dt><dd id="browser-wall" class="pending">Not run</dd>
             <dt>Real-time factor</dt><dd id="rtf" class="pending">Not run</dd>
-            <dt>Arena peak</dt><dd id="arena" class="pending">Not run</dd>
+            <dt id="arena-label">Arena use</dt><dd id="arena" class="pending">Not run</dd>
             <dt>PSRAM workspace</dt><dd id="workspace" class="pending">Not run</dd>
             <dt>Internal weight cache</dt><dd id="cache" class="pending">Not run</dd>
             <dt>PCM CRC32</dt><dd id="crc" class="pending">Not run</dd>
@@ -994,6 +994,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     const mechanismView = byId('mechanism-view');
     const requestElapsed = byId('request-elapsed');
     const stageButtons = [0, 1, 2, 3].map(index => byId('stage-' + index));
+    const REQUEST_TIMEOUT_MS = 60000;
     let audioUrl = null;
     let waveformPeaks = null;
     let waveformSamples = null;
@@ -1003,7 +1004,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     let requestStartedAt = null;
     let pipelineVisible = true;
     let catalog = null;
-    let busy = false;
+    let activeRequest = null;
+    let scrubPointerId = null;
 
     const pipelinePaths = {
       hq: [
@@ -1096,7 +1098,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     function syncPipelineMotion() {
       const pageVisible = typeof document.hidden !== 'boolean' || !document.hidden;
-      pipeline.dataset.motion = busy && requestStartedAt !== null && pipelineVisible && pageVisible &&
+      pipeline.dataset.motion = activeRequest && requestStartedAt !== null && pipelineVisible && pageVisible &&
         !(reducedMotion && reducedMotion.matches) ? 'running' : '';
     }
 
@@ -1114,7 +1116,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     function tickRequestClock() {
       showRequestElapsed(false);
-      if (busy && typeof window.requestAnimationFrame === 'function') {
+      if (activeRequest && typeof window.requestAnimationFrame === 'function') {
         requestFrame = window.requestAnimationFrame(tickRequestClock);
       }
     }
@@ -1142,13 +1144,15 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     function setState(index) {
       for (let i = 0; i < 3; i++) {
         const node = byId('state-' + i);
-        node.dataset.state = i < index ? 'done' : i === index ? 'current' : '';
+        const state = i < index ? 'done' : i === index ? 'current' : '';
+        node.dataset.state = state;
+        byId('state-status-' + i).textContent = state === 'done' ? 'completed' : state || 'pending';
+        if (state === 'current') node.setAttribute('aria-current', 'step');
+        else node.removeAttribute('aria-current');
       }
     }
 
-    function resetState() {
-      for (let i = 0; i < 3; i++) byId('state-' + i).dataset.state = '';
-    }
+    function resetState() { setState(-1); }
 
     function showError(message) {
       error.textContent = message;
@@ -1246,8 +1250,9 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       context.stroke();
     }
 
-    async function renderWaveform(blob, metrics) {
+    async function renderWaveform(blob, metrics, request) {
       const {samples, sampleRate, pcm} = parsePcm16Wav(await blob.arrayBuffer());
+      if (activeRequest !== request) return false;
       if (sampleRate !== Number(metrics.sample_rate)) {
         throw new Error('Device WAV and telemetry sample rates differ');
       }
@@ -1273,6 +1278,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       scrubReadout.textContent = '0.000 s · sample 0';
       waveform.setAttribute('aria-label', 'Peak-normalized waveform of the latest returned PCM16 WAV, ' + samples.length.toLocaleString() + ' samples.');
       drawWaveform();
+      return true;
     }
 
     function showSample(sample) {
@@ -1284,6 +1290,7 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     }
 
     function drawPlayheadPosition() {
+      if (scrubPointerId !== null) return;
       if (waveformSamples && waveformSampleRate) showSample(audio.currentTime * waveformSampleRate);
     }
 
@@ -1304,6 +1311,10 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       if (typeof audio.pause === 'function') audio.pause();
       if (playheadFrame) cancelAnimationFrame(playheadFrame);
       playheadFrame = null;
+      if (scrubPointerId !== null && typeof waveformScrub.releasePointerCapture === 'function') {
+        try { waveformScrub.releasePointerCapture(scrubPointerId); } catch (_) {}
+      }
+      scrubPointerId = null;
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       audioUrl = null;
       if (typeof audio.removeAttribute === 'function') audio.removeAttribute('src');
@@ -1325,7 +1336,15 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     }
 
     function renderCatalog(data) {
+      const limits = data && data.text_input;
+      if (!limits || !Number.isInteger(Number(limits.max_bytes)) || Number(limits.max_bytes) <= 0 ||
+          !Number.isInteger(Number(limits.max_ids)) || Number(limits.max_ids) <= 0 ||
+          !Number.isInteger(Number(limits.max_frames)) || Number(limits.max_frames) <= 0 ||
+          !Number.isInteger(Number(limits.sample_rate)) || Number(limits.sample_rate) <= 0) {
+        throw new Error('Device catalog did not include valid HQ input limits');
+      }
       catalog = data;
+      speechText.maxLength = Number(limits.max_bytes);
       setText('firmware', data.firmware_commit);
       selectMode();
     }
@@ -1345,8 +1364,9 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
     }
 
     function selectMode() {
-      if (!catalog || busy) return;
+      if (!catalog || activeRequest) return;
       const legacy = mode.value === 'legacy';
+      const limits = catalog.text_input;
       const presets = legacy ? catalog.phrases : catalog.hq_phrases;
       phrase.replaceChildren();
       for (const [index, item] of presets.entries()) {
@@ -1357,10 +1377,17 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       }
       speechText.value = presets.length ? presets[0].text : '';
       speechText.readOnly = legacy;
+      let hqLimit = 'up to ' + Number(limits.max_frames).toLocaleString() + ' acoustic frames';
+      if (Number(limits.frame_samples) > 0) {
+        const seconds = Number(limits.max_frames) * Number(limits.frame_samples) / Number(limits.sample_rate);
+        hqLimit = 'up to ' + seconds.toFixed(2) + ' seconds (' + Number(limits.max_frames).toLocaleString() + ' acoustic frames)';
+      }
       byId('mode-guidance').textContent = legacy
         ? 'Eight fixed phrases with verified legacy IDs and durations.'
-        : 'HQ supports short text, up to 1.84 seconds of generated audio. Start with Hello.';
-      byId('text-hint').textContent = legacy ? 'Fixed preset text' : 'Printable English ASCII; shorter inputs work best.';
+        : 'HQ supports short text, ' + hqLimit + '. Start with Hello.';
+      byId('text-hint').textContent = legacy ? 'Fixed preset text'
+        : 'Printable English ASCII, up to ' + Number(limits.max_bytes).toLocaleString() +
+          ' bytes; device phoneme limit: ' + Number(limits.max_ids).toLocaleString() + ' IDs.';
       renderModel(catalog.models[mode.value]);
       renderPipeline(mode.value);
       updateTextState();
@@ -1377,6 +1404,8 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       setText('browser-wall', browserElapsedMs < 1000 ? Math.round(browserElapsedMs) + ' ms'
         : (browserElapsedMs / 1000).toFixed(2) + ' s');
       setText('rtf', Number(data.rtf).toFixed(3));
+      byId('arena-label').textContent = data.model.id === 'hq'
+        ? 'HQ arena reservation' : 'Legacy arena measured high-water';
       setText('arena', formatBytes(data.arena_peak) + ' of ' + formatBytes(data.arena_bytes));
       setText('workspace', formatBytes(data.workspace_bytes));
       setText('cache', formatBytes(data.internal_cache_bytes));
@@ -1394,11 +1423,46 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
 
     function updateTextState() {
       const length = speechText.value.length;
-      textCount.textContent = length + ' / 96';
-      mode.disabled = busy || !catalog;
-      phrase.disabled = busy || !catalog || phrase.options.length === 0;
-      speechText.disabled = busy || !catalog;
-      button.disabled = busy || !catalog || length > 96 || speechText.value.trim().length === 0;
+      const maxBytes = catalog ? Number(catalog.text_input.max_bytes) : 0;
+      textCount.textContent = length + ' / ' + (maxBytes || '—');
+      mode.disabled = Boolean(activeRequest) || !catalog;
+      phrase.disabled = Boolean(activeRequest) || !catalog || phrase.options.length === 0;
+      speechText.disabled = Boolean(activeRequest) || !catalog;
+      button.disabled = !catalog || (!activeRequest && (length > maxBytes || speechText.value.trim().length === 0));
+      button.textContent = activeRequest ? 'Cancel browser wait' : 'Synthesize and play';
+      button.dataset.action = activeRequest ? 'cancel' : 'synthesize';
+    }
+
+    function clearRequestTimer(request) {
+      if (request.timer !== null) clearTimeout(request.timer);
+      request.timer = null;
+    }
+
+    function completeRequest(request) {
+      if (activeRequest !== request) return false;
+      activeRequest = null;
+      clearRequestTimer(request);
+      updateTextState();
+      return true;
+    }
+
+    function endRequestEarly(request, reason) {
+      if (activeRequest !== request) return;
+      activeRequest = null;
+      clearRequestTimer(request);
+      request.controller.abort();
+      const timedOut = reason === 'timeout';
+      const label = timedOut ? 'Browser wait timed out.' : 'Browser wait cancelled.';
+      const detail = label + ' The ESP32 may still be finishing synthesis.';
+      if (requestStartedAt !== null) finishRequestClock(detail);
+      else byId('pipeline-state').textContent = detail;
+      resetState();
+      waveformStatus.textContent = label;
+      waveform.setAttribute('aria-label', 'No verified waveform. ' + detail);
+      playbackNote.textContent = detail + ' Wait for the board before retrying.';
+      if (timedOut) showError('Browser request timed out after ' + (REQUEST_TIMEOUT_MS / 1000) +
+        ' seconds. The ESP32 may still be finishing synthesis.');
+      updateTextState();
     }
 
     function revealPipelineOnPhone() {
@@ -1425,60 +1489,113 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
       stageButtons[index].addEventListener('click', () => selectPipelineStage(index));
     }
 
+    waveformScrub.addEventListener('pointerdown', event => {
+      if (!waveformSamples || waveformScrub.disabled) return;
+      scrubPointerId = event.pointerId;
+      if (typeof waveformScrub.setPointerCapture === 'function') {
+        waveformScrub.setPointerCapture(event.pointerId);
+      }
+      if (playheadFrame) cancelAnimationFrame(playheadFrame);
+      playheadFrame = null;
+    });
+
     waveformScrub.addEventListener('input', () => {
       if (!waveformSamples || !waveformSampleRate) return;
       const sample = Number(waveformScrub.value);
-      audio.currentTime = sample / waveformSampleRate;
       showSample(sample);
+      if (scrubPointerId === null) audio.currentTime = sample / waveformSampleRate;
     });
 
+    function releaseScrub(event, commit) {
+      if (scrubPointerId === null || event.pointerId !== scrubPointerId) return;
+      const pointerId = scrubPointerId;
+      scrubPointerId = null;
+      if (typeof waveformScrub.releasePointerCapture === 'function') {
+        try { waveformScrub.releasePointerCapture(pointerId); } catch (_) {}
+      }
+      if (commit && waveformSamples && waveformSampleRate) {
+        const sample = Number(waveformScrub.value);
+        audio.currentTime = sample / waveformSampleRate;
+        showSample(sample);
+      }
+      restartPlayhead();
+    }
+
+    waveformScrub.addEventListener('pointerup', event => releaseScrub(event, true));
+    waveformScrub.addEventListener('pointercancel', event => releaseScrub(event, false));
+    waveformScrub.addEventListener('lostpointercapture', event => releaseScrub(event, false));
+
     button.addEventListener('click', async () => {
-      if (busy || !catalog) return;
+      if (activeRequest) {
+        endRequestEarly(activeRequest, 'cancel');
+        return;
+      }
+      if (!catalog) return;
       clearError();
       const text = speechText.value.trim();
+      const maxBytes = Number(catalog.text_input.max_bytes);
       if (!text) {
         showError('Enter text before synthesizing.');
         speechText.focus();
         return;
       }
-      if (text.length > 96 || !/^[\x20-\x7e]+$/.test(text)) {
+      if (text.length > maxBytes || !/^[\x20-\x7e]+$/.test(text)) {
         showError('Use printable English ASCII characters only.');
         speechText.focus();
         return;
       }
       const selectedMode = mode.value;
       const phraseId = phrase.value;
+      const request = {
+        controller: new AbortController(),
+        timer: null,
+      };
       clearPreviousAudio();
-      busy = true;
+      activeRequest = request;
+      request.timer = setTimeout(() => endRequestEarly(request, 'timeout'), REQUEST_TIMEOUT_MS);
       updateTextState();
       setState(0);
       revealPipelineOnPhone();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (activeRequest !== request) return;
       setState(1);
       beginRequestClock();
       let browserElapsedMs = 0;
       let wavReceived = false;
       try {
-        const response = await fetch(selectedMode === 'legacy' ? '/api/speak?id=' + encodeURIComponent(phraseId) : '/api/speak-text', selectedMode === 'legacy' ? {cache: 'no-store'} : {
+        const response = await fetch(selectedMode === 'legacy' ? '/api/speak?id=' + encodeURIComponent(phraseId) : '/api/speak-text', selectedMode === 'legacy' ? {cache: 'no-store', signal: request.controller.signal} : {
           method: 'POST',
           headers: {'Content-Type': 'text/plain; charset=us-ascii'},
           body: text,
           cache: 'no-store',
+          signal: request.controller.signal,
         });
-        if (!response.ok) throw new Error(await readError(response));
+        if (activeRequest !== request) return;
+        if (!response.ok) {
+          const message = await readError(response);
+          if (activeRequest !== request) return;
+          throw new Error(message);
+        }
         const run = response.headers.get('X-SNT-Run');
         if (!run) throw new Error('Device response did not include a run identifier');
         const blob = await response.blob();
+        if (activeRequest !== request) return;
         browserElapsedMs = finishRequestClock('WAV received; checking post-run evidence.');
         wavReceived = true;
         if (blob.size < 45) throw new Error('Device returned an empty or truncated WAV');
-        const metricsResponse = await fetch('/api/metrics?run=' + encodeURIComponent(run), {cache: 'no-store'});
-        if (!metricsResponse.ok) throw new Error(await readError(metricsResponse));
+        const metricsResponse = await fetch('/api/metrics?run=' + encodeURIComponent(run), {cache: 'no-store', signal: request.controller.signal});
+        if (activeRequest !== request) return;
+        if (!metricsResponse.ok) {
+          const message = await readError(metricsResponse);
+          if (activeRequest !== request) return;
+          throw new Error(message);
+        }
         const metrics = await metricsResponse.json();
+        if (activeRequest !== request) return;
         if (String(metrics.run_id) !== run || metrics.model.id !== selectedMode) {
           throw new Error('Device returned telemetry for a different run or voice');
         }
-        await renderWaveform(blob, metrics);
+        if (!await renderWaveform(blob, metrics, request)) return;
         if (audioUrl) URL.revokeObjectURL(audioUrl);
         audioUrl = URL.createObjectURL(blob);
         audio.src = audioUrl;
@@ -1486,13 +1603,18 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         setState(2);
         byId('pipeline-state').textContent = 'Verified WAV ready; select any stage to inspect the path.';
         playbackNote.textContent = 'Verified PCM is ready in native audio controls.';
+        const readyAudioUrl = audioUrl;
+        completeRequest(request);
         try {
           await audio.play();
+          if (audioUrl !== readyAudioUrl) return;
           playbackNote.textContent = 'Playing the verified returned WAV.';
         } catch (_) {
+          if (audioUrl !== readyAudioUrl) return;
           playbackNote.textContent = 'Autoplay was unavailable. Press play in the native audio controls.';
         }
       } catch (reason) {
+        if (activeRequest !== request) return;
         if (requestStartedAt !== null) {
           finishRequestClock('Request ended before a verified WAV was available.');
         } else if (wavReceived) {
@@ -1504,15 +1626,23 @@ FORM: Operate mode, direct two-column instrument layout, chosen for clarity on a
         playbackNote.textContent = 'Fix the error and synthesize again.';
         showError(reason && reason.message ? reason.message : 'Synthesis failed');
       } finally {
-        busy = false;
-        updateTextState();
+        completeRequest(request);
       }
     });
 
-    fetch('/api/catalog', {cache: 'no-store'})
+    const catalogController = new AbortController(); let catalogTimedOut = false;
+    const catalogTimer = setTimeout(() => {
+      catalogTimedOut = true; catalogController.abort();
+      showError('Device catalog timed out after 10 seconds. Reload the page to try again.');
+    }, 10000);
+    fetch('/api/catalog', {cache: 'no-store', signal: catalogController.signal})
       .then(response => response.ok ? response.json() : Promise.reject(new Error('Phrase catalog unavailable')))
-      .then(renderCatalog)
-      .catch(reason => showError(reason.message));
+      .then(data => { if (!catalogTimedOut) renderCatalog(data); })
+      .catch(reason => {
+        if (!catalogTimedOut) showError(((reason && reason.message) || 'Phrase catalog unavailable') +
+          '. Reload the page to try again.');
+      })
+      .finally(() => clearTimeout(catalogTimer));
 
     audio.addEventListener('play', () => {
       restartPlayhead();

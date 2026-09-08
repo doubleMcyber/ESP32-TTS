@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
 #include "esp_heap_caps.h"
 #ifdef CONFIG_HEAP_TASK_TRACKING
@@ -38,6 +39,8 @@
 #define FRAME_PCM 2U
 #define FRAME_END 3U
 #define FRAME_ERROR 4U
+#define SERIAL_TX_CHUNK_BYTES 512U
+#define SERIAL_FRAME_TIMEOUT_MS 2000U
 
 extern const unsigned char front_start[] asm("_binary_front_q8_bin_start");
 extern const unsigned char front_end[] asm("_binary_front_q8_bin_end");
@@ -154,14 +157,26 @@ static uint32_t crc32_update(uint32_t crc, const void *data, size_t size)
     return ~crc;
 }
 
-static int write_all(const void *data, size_t size)
+static TickType_t serial_tx_ticks_left(int64_t deadline_us)
+{
+    const int64_t remaining_us = deadline_us - esp_timer_get_time();
+    if (remaining_us <= 0) return 0;
+    TickType_t ticks = pdMS_TO_TICKS((uint64_t)(remaining_us + 999) / 1000U);
+    return ticks > 0 ? ticks : 1;
+}
+
+static int write_all(const void *data, size_t size, int64_t deadline_us)
 {
     const uint8_t *cursor = data;
     while (size > 0) {
-        const size_t written = fwrite(cursor, 1, size, stdout);
-        if (written == 0) return -1;
-        cursor += written;
-        size -= written;
+        const size_t chunk = size < SERIAL_TX_CHUNK_BYTES
+                                 ? size : SERIAL_TX_CHUNK_BYTES;
+        const TickType_t ticks = serial_tx_ticks_left(deadline_us);
+        if (ticks == 0) return -1;
+        const int written = usb_serial_jtag_write_bytes(cursor, chunk, ticks);
+        if (written <= 0 || (size_t)written > chunk) return -1;
+        cursor += (size_t)written;
+        size -= (size_t)written;
     }
     return 0;
 }
@@ -181,10 +196,14 @@ static int write_frame(uint8_t type, uint32_t seq, const void *payload,
     memcpy(header.magic, magic, sizeof(magic));
     int result = -1;
     flockfile(stdout);
-    if (write_all(&header, sizeof(header)) != 0) goto done;
-    if (payload_len && write_all(payload, payload_len) != 0) goto done;
-    fflush(stdout);
-    if (fsync(fileno(stdout)) == 0) result = 0;
+    if (fflush(stdout) != 0) goto done;
+    const int64_t deadline_us = esp_timer_get_time() +
+                                (int64_t)SERIAL_FRAME_TIMEOUT_MS * 1000;
+    if (write_all(&header, sizeof(header), deadline_us) != 0) goto done;
+    if (payload_len && write_all(payload, payload_len, deadline_us) != 0)
+        goto done;
+    const TickType_t ticks = serial_tx_ticks_left(deadline_us);
+    if (ticks > 0 && usb_serial_jtag_wait_tx_done(ticks) == ESP_OK) result = 0;
 done:
     funlockfile(stdout);
     return result;
@@ -251,7 +270,9 @@ void snt_runtime_init(void)
                        hq_vocoder_params_end - hq_vocoder_params_start) == 0 &&
         hq_fargan_set_tanh_lut(
             &s_hq_fargan, hq_tanh_lut_start,
-            hq_tanh_lut_end - hq_tanh_lut_start) == 0) {
+            hq_tanh_lut_end - hq_tanh_lut_start) == 0 &&
+        hq_fargan_cache_float_weights(&s_hq_fargan, s_arena,
+                                      sizeof(s_arena)) == 0) {
         s_hq_ready = true;
     }
 }
@@ -354,7 +375,7 @@ snt_run_result_t snt_run_ids_kristin(const int32_t *ids,
     runtime_sink_t sink;
     int rc;
     int64_t start_us;
-    if (max_frames <= 0 || max_frames > SNT_MAX_DYNAMIC_FRAMES)
+    if (max_frames <= 0 || max_frames > SNT_LEGACY_MAX_FRAMES)
         return SNT_RUN_INVALID_INPUT;
     if (!callback || !metrics || !s_synth_mutex || !s_kristin_ready ||
         !ids || id_count <= 0 || id_count > s_kristin.front.d_max_tokens)
@@ -420,7 +441,7 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
 {
     if (!callback || !metrics || !s_synth_mutex || !s_hq_ready || !ids ||
         id_count <= 0 || id_count > 80 || max_frames <= 0 ||
-        max_frames > SNT_MAX_DYNAMIC_FRAMES)
+        max_frames > SNT_HQ_MAX_FRAMES)
         return SNT_RUN_INVALID_INPUT;
     for (int i = 0; i < id_count; ++i)
         if ((unsigned)ids[i] >= HQ_ACOUSTIC_VOCAB) return SNT_RUN_INVALID_INPUT;
@@ -436,8 +457,13 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
     const size_t vocoder_bytes = align16_size(hq_fargan_workspace_bytes());
     const size_t audio_bytes = align16_size(
         (size_t)max_frames * HQ_FARGAN_FRAME_SAMPLES * sizeof(float));
-    const size_t total_bytes = acoustic_bytes + feature_bytes + vocoder_bytes +
-                               audio_bytes;
+#ifdef SNT_HQ_ACOUSTIC_SRAM
+    const bool acoustic_in_arena = acoustic_bytes <= sizeof(s_arena);
+#else
+    const bool acoustic_in_arena = false;
+#endif
+    const size_t total_bytes = (acoustic_in_arena ? 0 : acoustic_bytes) +
+                               feature_bytes + vocoder_bytes + audio_bytes;
     uint8_t *allocation = heap_caps_aligned_alloc(
         16, total_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!allocation) {
@@ -446,9 +472,11 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
         xSemaphoreGive(s_synth_mutex);
         return SNT_RUN_FAILED;
     }
-    float *features = (float *)(allocation + acoustic_bytes);
-    void *vocoder_workspace = allocation + acoustic_bytes + feature_bytes;
-    float *audio = (float *)(allocation + acoustic_bytes + feature_bytes +
+    const size_t acoustic_offset = acoustic_in_arena ? 0 : acoustic_bytes;
+    void *acoustic_workspace = acoustic_in_arena ? (void *)s_arena : allocation;
+    float *features = (float *)(allocation + acoustic_offset);
+    void *vocoder_workspace = allocation + acoustic_offset + feature_bytes;
+    float *audio = (float *)(allocation + acoustic_offset + feature_bytes +
                              vocoder_bytes);
     int32_t durations[80];
     int frames = 0;
@@ -457,11 +485,12 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
     const int64_t start_us = esp_timer_get_time();
     int rc = hq_acoustic_predict(&s_hq_acoustic, ids, id_count, 80, max_frames,
                                  durations, features, &frames,
-                                 allocation, acoustic_bytes);
+                                 acoustic_workspace, acoustic_bytes);
     const int64_t acoustic_end_us = esp_timer_get_time();
     printf("SNT HQ_STAGE acoustic_us=%" PRId64 " frames=%d\n",
            acoustic_end_us - start_us, frames);
     if (rc == HQ_ACOUSTIC_OK) {
+        /* Acoustic SRAM and legacy synthesis share s_arena; rebuild before use. */
         rc = hq_fargan_cache_float_weights(&s_hq_fargan, s_arena,
                                             sizeof(s_arena));
         if (rc == HQ_FARGAN_OK) {
@@ -524,7 +553,7 @@ snt_run_result_t snt_run_ids(const int32_t *ids,
                              snt_run_metrics_t *metrics,
                              TickType_t wait_ticks)
 {
-    if (max_frames <= 0 || max_frames > SNT_MAX_DYNAMIC_FRAMES)
+    if (max_frames <= 0 || max_frames > SNT_LEGACY_MAX_FRAMES)
         return SNT_RUN_INVALID_INPUT;
     return run_ids(ids, id_count, max_frames, 0, callback, user, metrics,
                    wait_ticks);
@@ -655,7 +684,7 @@ static int run_hq_text_demo(const char *nonce, const char *boot_id,
 
     snt_run_metrics_t metrics;
     const snt_run_result_t rc = snt_run_ids_hq(
-        ids, id_count, SNT_MAX_DYNAMIC_FRAMES, serial_pcm_callback, &sink,
+        ids, id_count, SNT_HQ_MAX_FRAMES, serial_pcm_callback, &sink,
         &metrics, portMAX_DELAY);
     if (rc != SNT_RUN_OK || sink.failed)
         return send_error(sink.seq, nonce,
@@ -687,7 +716,7 @@ static int run_kristin_demo(const char *nonce, const char *boot_id)
         24,0,120,0,33,0,122,0,3,0,120,0,14,0,28,0,59,0,24,0,38,0,10,0,2
     };
     const size_t arena_bytes = snt_kristin_q8_workspace_bytes(
-        &s_kristin, sizeof(ids) / sizeof(ids[0]), SNT_MAX_DYNAMIC_FRAMES);
+        &s_kristin, sizeof(ids) / sizeof(ids[0]), SNT_LEGACY_MAX_FRAMES);
     char begin[1024];
     int begin_len = snprintf(
         begin, sizeof(begin),
@@ -710,7 +739,7 @@ static int run_kristin_demo(const char *nonce, const char *boot_id)
         return -1;
     snt_run_metrics_t metrics;
     const snt_run_result_t rc = snt_run_ids_kristin(
-        ids, sizeof(ids) / sizeof(ids[0]), SNT_MAX_DYNAMIC_FRAMES,
+        ids, sizeof(ids) / sizeof(ids[0]), SNT_LEGACY_MAX_FRAMES,
         serial_pcm_callback, &sink, &metrics, portMAX_DELAY);
     if (rc != SNT_RUN_OK || sink.failed)
         return send_error(sink.seq, nonce,
@@ -829,6 +858,15 @@ static void serial_worker(void *argument)
 
 void app_main(void)
 {
+    usb_serial_jtag_driver_config_t usb_config = {
+        .tx_buffer_size = 2048,
+        .rx_buffer_size = 256,
+    };
+    if (usb_serial_jtag_driver_install(&usb_config) != ESP_OK) {
+        printf("SNT FATAL failed to install USB Serial/JTAG driver\n");
+        return;
+    }
+    usb_serial_jtag_vfs_use_driver();
     setvbuf(stdin, NULL, _IONBF, 0);
     setvbuf(stdout, NULL, _IONBF, 0);
     /* Preserve interior CR bytes for validation; the parser accepts CRLF. */

@@ -35,11 +35,11 @@ mode or 22.05 kHz for a legacy preset.
 ## Capabilities and Constraints
 
 - Exact target: ESP32-S3 DevKitC-1 N8R2, 8 MB Quad flash, 2 MB Quad PSRAM at
-  40 MHz.
+  80 MHz.
 - The interface must have no external fonts, scripts, CDNs, analytics, or
   network requests.
 - A pinned eSpeak-ng en-US frontend converts HQ text to Kokoro IDs on the
-  ESP32. HQ output is limited to 184 frames (1.84 seconds); `Hello.` is its
+  ESP32. HQ output is limited to 294 frames (2.94 seconds); `Hello.` is its
   qualified preset. The eight legacy presets retain their fixed Piper IDs.
 - The device must reject unsupported or overlong inputs before inference.
 - The existing native-USB serial neural-WAV checkpoint remains available.
@@ -52,8 +52,12 @@ mode or 22.05 kHz for a legacy preset.
   summarized in `BUILD_NOTES.md`.
 - The exact serial checkpoint is commit `01dbb64`, tagged
   `serial-neural-wav-v1`.
-- Model provenance, blob checksums, device inventory, memory use, and measured
-  latency are recorded in `BUILD_NOTES.md`.
+- Current model provenance and checksums are in `main/model/manifest.json`;
+  clock/cache memory and latency measurements are in `docs/improvement-experiments.md`.
+  `BUILD_NOTES.md` preserves the legacy bring-up results.
+- The `cc39597` cache/clock checkpoint measured Hello at 12.354423 seconds.
+  The September 8 SRAM/transport benchmark measured 11.772232 seconds with
+  identical PCM. Scope and remaining phone checks are in `docs/audit-followup.md`.
 - No user testimonials, marketing benchmarks, or naturalness claims exist and
   none should be invented.
 

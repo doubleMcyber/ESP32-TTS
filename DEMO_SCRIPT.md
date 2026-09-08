@@ -1,6 +1,35 @@
 # Offline neural TTS demo
 
-## Honest claim
+## Current HQ acceptance procedure
+
+The current interface offers bounded HQ text at 16 kHz and the original eight
+legacy presets at 22.05 kHz. Read HQ byte, ID, and frame limits from the device
+catalog; a text that meets the byte limit can still exceed its predicted frames.
+The historical cold-boot results below qualify only the named legacy release.
+
+1. Follow the phone setup below, leaving the Mac on its normal network.
+2. In HQ mode, synthesize `Hello.` and confirm complete playback. Expected
+   output is 142 frames, 22,720 samples, and CRC32 2521995372.
+3. Check the actual firmware commit, sample rate, cache reservation, and SIMD
+   label. Record synthesis time; do not reuse a prior build’s measurement.
+4. Drag the waveform slider while playing. Playback must not overwrite the
+   dragged position; release should perform one seek. Test keyboard seeking.
+5. Start another request, cancel the browser wait, and retry. Cancel does not
+   stop firmware computation; a retry may report busy until the worker finishes.
+6. From a second client, request synthesis while the first is running. Verify
+   prompt 409, then disconnect and retry after completion.
+7. Switch to legacy and play two different presets, then return to HQ.
+8. Record all results after each of three cold boots. Do not mark these steps
+   passed based on host stubs or the historical table below.
+
+Serial checks: `python3 tools/capture_hq.py --port PORT`, followed by all eight
+`tools/capture_phrase.py` IDs. Use a heap-diagnostic build and the dedicated
+`--heap-diagnostics` capture to check retained worker allocations. Whole-device
+free heap is an observation, not an exact-equality leak gate.
+
+## Historical accepted legacy procedure
+
+### Legacy claim
 
 This ESP32-S3 runs sanoTTS's neural duration, acoustic, and waveform decoder
 locally. Each click synthesizes a new 22.05 kHz mono PCM16 WAV. The phone is
@@ -50,8 +79,8 @@ route. The per-run screen values are retained in the backup video rather than
 manually transcribed here.
 
 Stop and preserve evidence if any WAV is truncated, either phrase is missing,
-the page fails to return to ready, a heap decreases across requests, or the
-phone obtains an upstream route.
+the page fails to return to ready, retained worker allocations grow after warmup,
+or the phone obtains an upstream route. Record global heap changes separately.
 
 ## 45–60 second backup video
 

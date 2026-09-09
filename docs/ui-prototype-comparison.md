@@ -1,14 +1,15 @@
 # Voice loom and sound sculpture prototypes
 
-Both branches start at `b58ef67`, the accepted memory-clock/cache improvement
-checkpoint. The production page, firmware, and model are unchanged. These are
-browser prototypes for choosing the next visual direction. Sound Sculpture now
-runs progressive live generation through USB; Voice Loom retains its recorded replay.
+The original variants started at `b58ef67`. Sound Sculpture has since been
+promoted to the main USB browser UI with progressive live generation and the
+newer runtime improvements. Voice Loom retains its recorded replay on its
+prototype branch. The standalone ESP32 Wi-Fi page remains separate.
 
 The branches are `prototypes/voice-loom` and `prototypes/sound-sculpture`.
 `prototypes/ui-comparison` holds their shared playback engine, fixture, and
 preview launcher. Sound Sculpture extends the launcher with a live USB bridge.
-Use its checkout to serve the live comparison; either variant can run independently.
+Use the main checkout to serve the current live comparison; either variant can
+also run independently.
 
 ## Start the comparison
 
@@ -23,7 +24,8 @@ python3 tools/preview_ui_prototypes.py \
   --live-output /private/tmp/sound-sculpture-live
 ```
 
-Open `http://127.0.0.1:8766/` on the host Mac. For iPhone Safari, connect the
+Open `http://127.0.0.1:8766/prototypes/` on the host Mac. The root URL opens
+Sound Sculpture directly. For iPhone Safari, connect the
 phone to the same normal Wi-Fi as the Mac, then open the Mac's LAN address on
 port 8766. Do not change the Mac's Wi-Fi or routes. The phone must leave the
 isolated ESP32 AP for this comparison. A network that isolates clients may

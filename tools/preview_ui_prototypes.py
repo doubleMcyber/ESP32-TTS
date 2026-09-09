@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve recorded Voice Loom and Sound Sculpture with optional live USB generation."""
+"""Serve Sound Sculpture with live USB generation and optional prototype views."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
@@ -124,11 +124,15 @@ def main():
     footer = ('Voice Loom uses recorded ESP32 audio. Sound Sculpture sends your text to the connected board.'
               if live_enabled else 'Recorded ESP32 audio, 12.35 seconds of computation, 1.42 seconds of speech. '
               'Internal motion is an illustrative reconstruction. These previews do not run the model.')
+    if len(variants) == 1:
+        intro = 'Open the speech view available on this server.'
+        footer = ('Sound Sculpture sends your text to the USB-connected ESP32.'
+                  if live_enabled else 'Live generation is not connected. Voice Loom, when available, replays recorded audio.')
     links = ''.join(f'<a href="/{name}/"><strong>{labels[name][0]}</strong>'
                     f'<span>{labels[name][1]}</span><b>Open prototype ↗</b></a>' for name in variants)
     home = ('''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Two ways to see a voice</title><style>
+<title>ESP32 speech views</title><style>
 :root{color-scheme:light dark;--bg:#f4f5f1;--fg:#17271f;--muted:#56635a;--line:#b7c4b9;--accent:#17623b}
 @media(prefers-color-scheme:dark){:root{--bg:#101714;--fg:#edf4ed;--muted:#b5c4b9;--line:#3c5145;--accent:#9bdfae}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
@@ -140,7 +144,7 @@ a:hover strong{color:var(--accent)}a:focus-visible{outline:3px solid var(--accen
 strong{font-size:27px;font-weight:550}span{color:var(--muted)}b{color:var(--accent);font-size:15px;font-weight:550;margin-top:12px}
 footer{border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:var(--muted);font-size:14px}
 @media(max-width:600px){main{padding:30px 22px}nav{grid-template-columns:1fr;gap:6px;margin-top:25px}}
-</style><main><p>ESP32 speech · prototype comparison</p><h1>Two ways to see a voice.</h1>
+</style><main><p>ESP32 speech</p><h1>Speech views.</h1>
 <p>''' + intro + '''</p><nav>''' + links + '''</nav><footer>''' + footer + '''</footer></main></html>''').encode()
 
     bridge = LiveSculptureBridge(args.serial_port, args.live_output.resolve())
@@ -164,7 +168,9 @@ footer{border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:v
             if path == '/api/live/status':
                 self.json_response(200, bridge.status())
                 return
-            elif path == '/':
+            elif path == '/' and 'sculpture' in variants:
+                data, kind = variants['sculpture'].read_bytes(), 'text/html; charset=utf-8'
+            elif path in {'/', '/prototypes', '/prototypes/'}:
                 data, kind = home, 'text/html; charset=utf-8'
             elif path.rstrip('/') in {f'/{name}' for name in variants}:
                 data, kind = variants[path.strip('/')].read_bytes(), 'text/html; charset=utf-8'
@@ -172,7 +178,7 @@ footer{border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:v
                 file, kind = assets[path]
                 data = file.read_bytes()
             else:
-                self.send_error(404, 'Unknown prototype resource')
+                self.send_error(404, 'Unknown UI resource')
                 return
             self.send_response(200)
             self.send_header('Content-Type', kind)
@@ -230,7 +236,7 @@ footer{border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:v
                     self.json_response(exc.status, {'error': exc.message})
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f'Prototype comparison listening on http://{args.host}:{server.server_port}/', flush=True)
+    print(f'ESP32 speech UI listening on http://{args.host}:{server.server_port}/', flush=True)
     for name, path in variants.items():
         print(f'/{name}/ -> {path}', flush=True)
     print(f'Shared assets and recorded fixture: {ROOT / "prototypes"}', flush=True)

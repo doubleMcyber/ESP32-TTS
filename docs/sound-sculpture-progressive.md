@@ -16,13 +16,14 @@ shows the actual stage without fabricating a waveform.
 From this branch, keep the ESP32 connected to the Mac by USB:
 
 ```sh
-python3 tools/preview_ui_prototypes.py \
+python3 tools/serve_ui.py \
   --host 0.0.0.0 --port 8766 \
   --serial-port /dev/cu.usbmodem2101 \
   --live-output /private/tmp/sound-sculpture-progressive-runs
 ```
 
-Use the attached board's actual USB port. Open `/sculpture/` on that server.
+Use the attached board's actual USB port. Open `/` on that server.
+The previous `/sculpture/` address remains an alias for the main UI.
 The phone uses the Mac's LAN address and network. No Mac network changes or
 cloud service are needed. Enter `Hello.` and press Generate, then inspect or
 play the completed relief. Inputs remain limited to 96 printable ASCII

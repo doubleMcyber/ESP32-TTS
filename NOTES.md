@@ -1560,3 +1560,28 @@ captures are in `live-runs/` under the evidence directory. Keep the Mac running
 and `/dev/cu.usbmodem2101` connected. The original checkout remains untouched.
 The current Mac LAN address is `192.168.1.238`; the phone preview is
 `http://192.168.1.238:8766/sculpture/` when both devices can reach that network.
+
+## 2026-09-09: promote Sound Sculpture to the main USB UI
+
+The user requested promotion of the tested interface and publication to GitHub.
+The chosen scope is the existing USB interface as the default; native ESP32
+Wi-Fi streaming is a separate transport change. Root `/` now serves Sculpture,
+`/sculpture/` remains compatible, and `/prototypes/` lists configured views.
+The main launcher is `python3 tools/serve_ui.py`; README distinguishes this
+Mac-hosted interface from the standalone ESP32 access-point page. Prototype
+branches remain available. No inference, model, or browser audio logic changed.
+
+Bridge, progressive capture, progressive UI and shared player checks passed,
+as did Python syntax and whitespace checks. Exact HTTP checks verified root
+equals the Sculpture source and alias, all assets respond, and Loom remains
+available on the configured comparison server. A real Hello generation returned
+BEGIN, STAGE, 18 PCM blocks and COMPLETE, CRC32 `9652986c`, 22,720 samples and
+11.804012 seconds on firmware `189edd6` (nonce `6a9f0c54b0803dc8`). The receipt is
+`/private/tmp/esp32-main-ui-20260909-acceptance.json`. Independent review caught
+single-view menu copy that promised two views; the copy was corrected.
+
+Fresh Safari automation was unavailable: native pipe startup failed both before
+and after resetting the CUA session. No new visual pass is claimed. The unchanged
+renderer retains its September 8 desktop/responsive physical-generation receipt.
+The server on port 8766 uses `/private/tmp/esp32-main-ui-20260909.log`; USB remains
+connected. Repository privacy and account `doubleMcyber` were verified through gh.

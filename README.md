@@ -17,6 +17,35 @@ real time. The current clock/cache experiment reduced Hello synthesis from
 19.33 to 12.35 seconds with byte-identical audio. See the
 [experiment record](docs/improvement-experiments.md) for measurements and limits.
 
+## Main UI: Sound Sculpture
+
+Sound Sculpture is the default browser interface. It grows a spectral terrain
+from real PCM blocks as the USB-connected ESP32 synthesizes your text, then
+enables playback and slice inspection after the recording passes validation.
+
+With this branch's firmware on the board, keep USB connected and run:
+
+```sh
+python3 -m pip install -r tools/requirements.txt
+python3 tools/serve_ui.py --serial-port /dev/cu.usbmodem2101 --host 0.0.0.0
+```
+
+Replace the serial port with your board's port. Open `http://127.0.0.1:8766/`
+on the Mac, or `http://<Mac-LAN-IP>:8766/` from a phone on the same network.
+Enter `Hello.` and press **Generate**. Keep the Mac running for the USB bridge.
+Generation needs no internet connection. The existing `/sculpture/` link also
+works; `/prototypes/` lists the views available in this checkout.
+
+This main UI uses the Mac's USB bridge. The standalone ESP32 Wi-Fi interface
+described below remains available with its existing buffered waveform response.
+See [progressive generation](docs/sound-sculpture-progressive.md) for the data
+contract and measured hardware/browser acceptance.
+
+Voice Loom and the earlier comparison remain in the private repository's
+`prototypes/voice-loom` and `prototypes/ui-comparison` branches. To serve a Loom
+checkout alongside the main UI, add `--loom-root /path/to/loom-checkout
+--sculpture-root .` to the command above.
+
 ## Exact target
 
 - ESP32-S3 DevKitC-1 N8R2, dual-core 240 MHz
@@ -84,7 +113,7 @@ Accepted runs contain `audio.wav`, `metrics.json`, `firmware.json`, and the raw
 framing, CRC, phrase and model hashes, sample count, WAV format, RMS, peak,
 clipping, and optional correlation.
 
-## Phone demonstration
+## Standalone ESP32 Wi-Fi demonstration
 
 Do not switch the Mac away from its normal network while Codex is running.
 Use a phone for the isolated AP test:

@@ -34,11 +34,15 @@
 #include "text_input.h"
 #include "web.h"
 
+_Static_assert((int)HQ_FARGAN_CALLBACK != (int)HQ_ACOUSTIC_FRAME_LIMIT,
+               "HQ callback error collides with acoustic frame limit");
+
 #define FRAME_VERSION 1U
 #define FRAME_BEGIN 1U
 #define FRAME_PCM 2U
 #define FRAME_END 3U
 #define FRAME_ERROR 4U
+#define FRAME_STAGE 5U
 #define SERIAL_TX_CHUNK_BYTES 512U
 #define SERIAL_FRAME_TIMEOUT_MS 2000U
 
@@ -102,6 +106,7 @@ typedef struct {
 typedef struct {
     uint32_t seq;
     int failed;
+    const char *nonce;
 } serial_sink_t;
 
 static uint8_t s_arena[SNT_ARENA_BYTES] __attribute__((aligned(16)));
@@ -431,13 +436,13 @@ snt_run_result_t snt_run_ids_kristin(const int32_t *ids,
     return SNT_RUN_OK;
 }
 
-snt_run_result_t snt_run_ids_hq(const int32_t *ids,
-                                int id_count,
-                                int max_frames,
-                                snt_pcm16_cb callback,
-                                void *user,
-                                snt_run_metrics_t *metrics,
-                                TickType_t wait_ticks)
+static snt_run_result_t run_ids_hq(const int32_t *ids, int id_count,
+                                   int max_frames, snt_pcm16_cb callback,
+                                   void *user,
+                                   snt_hq_stage_cb stage_callback,
+                                   void *stage_user, bool progressive,
+                                   snt_run_metrics_t *metrics,
+                                   TickType_t wait_ticks)
 {
     if (!callback || !metrics || !s_synth_mutex || !s_hq_ready || !ids ||
         id_count <= 0 || id_count > 80 || max_frames <= 0 ||
@@ -502,15 +507,28 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
 #else
             cached_bytes = HQ_FARGAN_FLOAT_CACHE_BYTES;
 #endif
-            rc = hq_fargan_synthesize(&s_hq_fargan, features, frames, audio,
-                                      (size_t)frames * HQ_FARGAN_FRAME_SAMPLES,
-                                      vocoder_workspace, vocoder_bytes);
+            if (stage_callback &&
+                stage_callback(frames, frames * HQ_FARGAN_FRAME_SAMPLES,
+                               acoustic_end_us - start_us, stage_user) != 0) {
+                rc = HQ_FARGAN_CALLBACK;
+            } else if (progressive) {
+                rc = hq_fargan_synthesize_streaming(
+                    &s_hq_fargan, features, frames, audio,
+                    (size_t)frames * HQ_FARGAN_FRAME_SAMPLES,
+                    float_pcm_callback, &sink,
+                    vocoder_workspace, vocoder_bytes);
+            } else {
+                rc = hq_fargan_synthesize(
+                    &s_hq_fargan, features, frames, audio,
+                    (size_t)frames * HQ_FARGAN_FRAME_SAMPLES,
+                    vocoder_workspace, vocoder_bytes);
+            }
         }
     }
     const int64_t vocoder_end_us = esp_timer_get_time();
     printf("SNT HQ_STAGE vocoder_us=%" PRId64 " rc=%d\n",
            vocoder_end_us - acoustic_end_us, rc);
-    if (rc == HQ_FARGAN_OK) {
+    if (rc == HQ_FARGAN_OK && !progressive) {
         const int samples = frames * HQ_FARGAN_FRAME_SAMPLES;
         for (int at = 0; at < samples && !sink.failed;
              at += SNT_MAX_PCM_BLOCK_SAMPLES) {
@@ -545,6 +563,25 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
     return SNT_RUN_OK;
 }
 
+snt_run_result_t snt_run_ids_hq(const int32_t *ids, int id_count,
+                                int max_frames, snt_pcm16_cb callback,
+                                void *user, snt_run_metrics_t *metrics,
+                                TickType_t wait_ticks)
+{
+    return run_ids_hq(ids, id_count, max_frames, callback, user,
+                      NULL, NULL, false, metrics, wait_ticks);
+}
+
+snt_run_result_t snt_run_ids_hq_progressive(
+    const int32_t *ids, int id_count, int max_frames,
+    snt_pcm16_cb callback, void *user,
+    snt_hq_stage_cb stage_callback, void *stage_user,
+    snt_run_metrics_t *metrics, TickType_t wait_ticks)
+{
+    return run_ids_hq(ids, id_count, max_frames, callback, user,
+                      stage_callback, stage_user, true, metrics, wait_ticks);
+}
+
 snt_run_result_t snt_run_ids(const int32_t *ids,
                              int id_count,
                              int max_frames,
@@ -575,6 +612,23 @@ static int serial_pcm_callback(const int16_t *pcm, int n_samples, void *user)
     serial_sink_t *sink = (serial_sink_t *)user;
     const uint32_t bytes = (uint32_t)n_samples * sizeof(pcm[0]);
     if (write_frame(FRAME_PCM, sink->seq++, pcm, bytes) != 0) {
+        sink->failed = 1;
+        return 1;
+    }
+    return 0;
+}
+
+static int serial_hq_stage_callback(int frames, int samples,
+                                    int64_t elapsed_us, void *user)
+{
+    serial_sink_t *sink = (serial_sink_t *)user;
+    char json[192];
+    int n = snprintf(json, sizeof(json),
+                     "{\"nonce\":\"%s\",\"stage\":\"acoustic_complete\","
+                     "\"frames\":%d,\"samples\":%d,\"elapsed_us\":%" PRId64 "}",
+                     sink->nonce, frames, samples, elapsed_us);
+    if (n < 0 || n >= (int)sizeof(json) ||
+        write_frame(FRAME_STAGE, sink->seq++, json, (uint32_t)n) != 0) {
         sink->failed = 1;
         return 1;
     }
@@ -667,6 +721,7 @@ static int run_hq_text_demo(const char *nonce, const char *boot_id,
         begin, sizeof(begin),
         "{\"nonce\":\"%s\",\"sample_rate\":%u,\"channels\":1,"
         "\"bits_per_sample\":16,\"expected_samples\":0,"
+        "\"progressive_pcm\":true,"
         "\"id_count\":%d,\"firmware_commit\":\"%s\","
         "\"phrase\":\"%s\",\"boot_id\":\"%s\",\"reset_reason\":%d,"
         "\"kernel_path\":\"%s\",\"acoustic_weights_sha256\":\"%s\","
@@ -678,14 +733,14 @@ static int run_hq_text_demo(const char *nonce, const char *boot_id,
         SNT_HQ_VOCODER_WEIGHTS_SHA256, SNT_HQ_VOCODER_PARAMS_SHA256,
         SNT_HQ_TANH_LUT_SHA256);
     if (begin_len < 0 || begin_len >= (int)sizeof(begin)) return -1;
-    serial_sink_t sink = {0};
+    serial_sink_t sink = {.nonce = nonce};
     if (write_frame(FRAME_BEGIN, sink.seq++, begin, (uint32_t)begin_len) != 0)
         return -1;
 
     snt_run_metrics_t metrics;
-    const snt_run_result_t rc = snt_run_ids_hq(
+    const snt_run_result_t rc = snt_run_ids_hq_progressive(
         ids, id_count, SNT_HQ_MAX_FRAMES, serial_pcm_callback, &sink,
-        &metrics, portMAX_DELAY);
+        serial_hq_stage_callback, &sink, &metrics, portMAX_DELAY);
     if (rc != SNT_RUN_OK || sink.failed)
         return send_error(sink.seq, nonce,
                           rc == SNT_RUN_FRAME_LIMIT ? "HQ frame limit" :

@@ -38,8 +38,13 @@
     const count = document.getElementById('text-count');
     if (count) count.textContent = nodes['speech-text'].value.length + ' / 96';
     if (busy) {
-      nodes.status.textContent = 'Generating on ESP32';
-      nodes.stage.textContent = 'Waiting ' + Math.floor(state.elapsed) + ' s for completed audio';
+      nodes.status.textContent = state.stage === 'preparing' ? 'Preparing your request'
+        : state.stage === 'acoustic' ? 'ESP32 is shaping speech'
+          : state.stage === 'vocoder' ? 'ESP32 is forming audio' : 'Waiting for completed audio';
+      nodes.stage.textContent = state.stage === 'preparing' ? 'Waiting for the board to acknowledge this phrase'
+        : state.stage === 'acoustic' ? 'Phrase accepted · waiting for acoustic output'
+          : state.stage === 'vocoder' ? time(state.signal.receivedSamples / 16000) + ' / ' + time(state.duration) + ' audio formed'
+            : 'This firmware returns audio after generation';
     } else if (ready && nodes.error.hidden) {
       const ended = state.position >= state.duration - 1 / state.signal.sampleRate;
       nodes.status.textContent = state.playing ? 'Playing your generated speech'
@@ -60,12 +65,81 @@
     if (busy || player.playing || settling) invalidate();
   }
 
-  async function request(path, options = {}, timeout = 5000) {
+  async function readGeneration(response, text, onEvent) {
+    const reader = response.body.getReader();
+    const decoder = new root.TextDecoder('utf-8', {fatal: true});
+    const pcm = new Uint8Array(294 * 160 * 2);
+    let pending = '', length = 0, records = 0, received = 0, begin = null, stage = null, terminal = null;
+    function consume(line) {
+      if (line.length > 131072 || ++records > 2048 || terminal) throw new Error('The audio stream has invalid or excessive records.');
+      const event = JSON.parse(line);
+      if (event.type === 'error') throw new Error(event.error || 'The ESP32 generation failed.');
+      if (event.type === 'begin') {
+        const m = event.metadata;
+        if (begin || !m || m.phrase !== text || !/^[0-9a-f]{16}$/.test(m.nonce) ||
+            !m.firmware_commit || typeof m.firmware_commit !== 'string' || m.sample_rate !== 16000) {
+          throw new Error('The audio stream did not acknowledge this generation.');
+        }
+        begin = m;
+      } else {
+        if (!begin || (event.type === 'complete' ? event.metadata && event.metadata.nonce : event.nonce) !== begin.nonce) {
+          throw new Error('The audio stream belongs to a different generation.');
+        }
+        if (event.type === 'stage') {
+          if (!begin.progressive_pcm || stage || received || event.stage !== 'acoustic_complete' ||
+              !Number.isInteger(event.frames) || event.frames < 1 || event.frames > 294 ||
+              event.samples !== event.frames * 160 || !Number.isSafeInteger(event.elapsed_us) || event.elapsed_us <= 0) {
+            throw new Error('The audio stream has an invalid acoustic stage.');
+          }
+          stage = event;
+        } else if (event.type === 'pcm') {
+          if ((begin.progressive_pcm && !stage) || event.offset !== received || typeof event.pcm_base64 !== 'string' ||
+              !event.pcm_base64.length || event.pcm_base64.length > 125500 ||
+              !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(event.pcm_base64)) {
+            throw new Error('Audio blocks are missing, reordered, or invalid.');
+          }
+          const bytes = Uint8Array.from(root.atob(event.pcm_base64), character => character.charCodeAt(0));
+          if (!bytes.length || bytes.length % 2 || received + bytes.length / 2 > (stage ? stage.samples : 294 * 160)) {
+            throw new Error('The audio stream exceeded its declared length.');
+          }
+          pcm.set(bytes, received * 2); received += bytes.length / 2;
+          event.pcm = bytes;
+        } else if (event.type === 'complete') {
+          if (begin.progressive_pcm && !stage) throw new Error('The audio stream ended before its acoustic stage.');
+          terminal = event;
+        } else throw new Error('The audio stream returned an unknown event.');
+      }
+      onEvent(event);
+    }
+    try {
+      while (true) {
+        const {value, done} = await reader.read();
+        pending += decoder.decode(value, {stream: !done});
+        length += value ? value.length : 0;
+        if (length > 400000) throw new Error('The audio stream is too large.');
+        let newline;
+        while ((newline = pending.indexOf('\n')) >= 0) {
+          const line = pending.slice(0, newline).trim(); pending = pending.slice(newline + 1);
+          if (!line) throw new Error('The audio stream contained an empty record.');
+          consume(line);
+        }
+        if (pending.length > 131072) throw new Error('The audio stream record is too large.');
+        if (done) break;
+      }
+      if (pending || !terminal) throw new Error('The audio stream ended before a complete recording arrived.');
+      return {...terminal, stream: {begin, stage, pcm: pcm.subarray(0, received * 2)}};
+    } finally { await reader.cancel().catch(() => {}); }
+  }
+
+  async function request(path, options = {}, timeout = 5000, stream = null) {
     const controller = new root.AbortController();
     const timer = root.setTimeout(() => controller.abort(), timeout);
     if (options.method === 'POST') activeRequest = controller;
     try {
       const response = await root.fetch(path, {...options, cache: 'no-store', signal: controller.signal});
+      if (response.ok && stream && (response.headers.get('Content-Type') || '').includes('application/x-ndjson')) {
+        return await readGeneration(response, stream.text, stream.onEvent);
+      }
       let data;
       try { data = await response.json(); }
       catch (_) { throw new Error('The live preview server returned an unreadable response. Reload this page.'); }
@@ -103,15 +177,23 @@
     if (!metadata || metadata.phrase !== text || !/^[0-9a-f]{16}$/.test(metadata.nonce) ||
         typeof metadata.firmware_commit !== 'string' || !metadata.firmware_commit ||
         metadata.sample_rate !== 16000 || !Number.isInteger(metadata.frames) ||
-        metadata.frames < 1 || metadata.frames > 184 || metadata.samples !== metadata.frames * 160 ||
+        metadata.frames < 1 || metadata.frames > 294 || metadata.samples !== metadata.frames * 160 ||
         !Number.isSafeInteger(metadata.elapsed_us) || metadata.elapsed_us <= 0 ||
         !/^[0-9a-f]{8}$/.test(metadata.pcm_crc32) ||
-        typeof result.audio_base64 !== 'string' || result.audio_base64.length > 100000) {
+        typeof result.audio_base64 !== 'string' || result.audio_base64.length > 125500) {
       throw new Error('The returned recording did not match this generation. Generate again.');
     }
     const bytes = Uint8Array.from(root.atob(result.audio_base64), character => character.charCodeAt(0));
     const parsed = root.PrototypePlayer.parseAndVerifyWav(bytes.buffer, metadata);
-    return {metadata, bytes, signal: root.PrototypePlayer.analyzeSignal(parsed)};
+    if (result.stream) {
+      const {begin, stage, pcm} = result.stream;
+      if (metadata.firmware_commit !== begin.firmware_commit ||
+          (stage && (metadata.frames !== stage.frames || metadata.samples !== stage.samples)) ||
+          pcm.length !== parsed.pcm.length || pcm.some((byte, index) => byte !== parsed.pcm[index])) {
+        throw new Error('The completed recording does not match the incoming audio. Generate again.');
+      }
+    }
+    return {metadata, bytes, parsed};
   }
 
   async function generate() {
@@ -126,24 +208,43 @@
     const activation = player.activate().then(() => null, error => error);
     player.pause();
     busy = true;
-    state.phase = 'working'; state.stage = 'waiting'; state.signal = null;
+    state.phase = 'working'; state.stage = 'preparing'; state.signal = null; state.progress = 0;
     state.fixture = {phrase: text}; state.position = 0; state.duration = 0; state.elapsed = 0;
     startedAt = root.performance.now();
-    nodes.evidence.textContent = 'The shape appears when the ESP32 returns the completed audio. No stage percentage is available.';
+    nodes.evidence.textContent = 'Connecting this phrase to a fresh generation on the ESP32.';
     sync(); invalidate();
     try {
       const result = await request('/api/live/generate', {
-        method: 'POST', headers: {'Content-Type': 'application/json', 'X-Sculpture-Request': '1'},
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-Sculpture-Request': '1', Accept: 'application/x-ndjson'},
         body: JSON.stringify({text})
-      }, 100000);
+      }, 100000, {text, onEvent(event) {
+        if (disposed || currentGeneration !== generation) return;
+        if (event.type === 'begin') {
+          state.fixture = event.metadata;
+          state.stage = event.metadata.progressive_pcm ? 'acoustic' : 'waiting';
+          nodes.evidence.textContent = event.metadata.progressive_pcm
+            ? 'Phrase acknowledged by ESP32 · waiting for acoustic output'
+            : 'This firmware buffers audio. The verified sculpture appears when generation finishes.';
+        } else if (event.type === 'stage') {
+          state.signal = new root.PrototypePlayer.ProgressiveSignal(event.samples);
+          state.duration = state.signal.duration; state.stage = 'vocoder';
+          nodes.evidence.textContent = 'Acoustic output complete · ' + event.frames + ' frames in ' + time(event.elapsed_us / 1000000) +
+            ' · Terrain grows from incoming PCM. Playback waits for final verification.';
+        } else if (event.type === 'pcm' && state.signal) {
+          state.signal.append(event.offset, event.pcm);
+          state.progress = state.signal.receivedSamples / state.signal.samples.length;
+        }
+        sync(); invalidate();
+      }});
       if (disposed || currentGeneration !== generation) return;
-      const {metadata, bytes, signal} = verifyResult(result, text);
+      const {metadata, bytes, parsed} = verifyResult(result, text);
+      const signal = state.signal || new root.PrototypePlayer.ProgressiveSignal(metadata.samples).append(0, parsed.pcm);
       const nextUrl = root.URL.createObjectURL(new root.Blob([bytes], {type: 'audio/wav'}));
       player.load(signal, nextUrl);
       if (audioUrl) root.URL.revokeObjectURL(audioUrl);
       audioUrl = nextUrl;
       state.signal = signal; state.fixture = metadata; state.duration = signal.duration;
-      state.elapsed = metadata.elapsed_us / 1000000; state.phase = 'ready'; state.stage = 'ready';
+      state.elapsed = metadata.elapsed_us / 1000000; state.phase = 'ready'; state.stage = 'ready'; state.progress = 1;
       nodes.scrub.min = '0'; nodes.scrub.max = String(signal.duration); nodes.scrub.step = String(1 / signal.sampleRate);
       nodes.evidence.textContent = '“' + metadata.phrase + '” · ESP32 generation ' + time(state.elapsed) +
         ' · Audio ' + time(signal.duration) + ' · CRC32 ' + metadata.pcm_crc32 + ' · ' + metadata.firmware_commit;
@@ -155,7 +256,7 @@
       else if (!document.hidden) await play();
     } catch (error) {
       if (disposed || currentGeneration !== generation) return;
-      state.phase = 'error';
+      state.phase = 'error'; state.stage = 'error'; state.signal = null; state.progress = 0; state.duration = 0;
       nodes.status.textContent = 'Generation did not finish';
       nodes.stage.textContent = 'No audio from this request';
       nodes.evidence.textContent = '';

@@ -759,6 +759,17 @@ int hq_fargan_synthesize(const hq_fargan_model *model,
                          float *audio, size_t audio_samples,
                          void *workspace, size_t workspace_bytes)
 {
+    return hq_fargan_synthesize_streaming(
+        model, features, frame_count, audio, audio_samples, NULL, NULL,
+        workspace, workspace_bytes);
+}
+
+int hq_fargan_synthesize_streaming(const hq_fargan_model *model,
+                                   const float *features, int frame_count,
+                                   float *audio, size_t audio_samples,
+                                   hq_fargan_audio_cb callback, void *user,
+                                   void *workspace, size_t workspace_bytes)
+{
     if (!model || !model->weights || !model->params || !features ||
         !audio || frame_count < 1 || !workspace ||
         audio_samples < (size_t)frame_count * HQ_FARGAN_FRAME_SAMPLES)
@@ -788,6 +799,8 @@ int hq_fargan_synthesize(const hq_fargan_model *model,
     runtime->deemphasis = 0.0f;
 
     size_t raw_sample = 0;
+    size_t retained_samples = 0;
+    size_t emitted_samples = 0;
     const size_t keep_begin = 80;
     const size_t keep_end = keep_begin + (size_t)frame_count * 160;
     for (int frame = 5; frame < frame_count + 6; ++frame) {
@@ -797,15 +810,28 @@ int hq_fargan_synthesize(const hq_fargan_model *model,
         for (int sub = 0; sub < SUBFRAMES; ++sub) {
             run_subframe(model, runtime->condition + sub * 80,
                          last_period, runtime, subframe);
-            for (int i = 0; i < SUBFRAME; ++i, ++raw_sample)
-                if (raw_sample >= keep_begin && raw_sample < keep_end)
-                    audio[raw_sample - keep_begin] = subframe[i];
+            for (int i = 0; i < SUBFRAME; ++i, ++raw_sample) {
+                if (raw_sample >= keep_begin && raw_sample < keep_end) {
+                    audio[retained_samples++] = subframe[i];
+                }
+            }
+            if (callback && retained_samples - emitted_samples >=
+                                HQ_FARGAN_STREAM_BLOCK_SAMPLES) {
+                if (callback(audio + emitted_samples,
+                             HQ_FARGAN_STREAM_BLOCK_SAMPLES, user) != 0)
+                    return HQ_FARGAN_CALLBACK;
+                emitted_samples += HQ_FARGAN_STREAM_BLOCK_SAMPLES;
+            }
         }
         last_period = period;
 #ifdef ESP_PLATFORM
         vTaskDelay(1);
 #endif
     }
+    if (callback && emitted_samples < retained_samples &&
+        callback(audio + emitted_samples,
+                 (int)(retained_samples - emitted_samples), user) != 0)
+        return HQ_FARGAN_CALLBACK;
 #ifdef SNT_HQ_FARGAN_PROFILE
     profile_report(model);
 #endif

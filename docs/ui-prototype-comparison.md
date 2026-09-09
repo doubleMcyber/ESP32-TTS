@@ -3,7 +3,7 @@
 Both branches start at `b58ef67`, the accepted memory-clock/cache improvement
 checkpoint. The production page, firmware, and model are unchanged. These are
 browser prototypes for choosing the next visual direction. Sound Sculpture now
-runs live generation through USB; Voice Loom retains its recorded replay.
+runs progressive live generation through USB; Voice Loom retains its recorded replay.
 
 The branches are `prototypes/voice-loom` and `prototypes/sound-sculpture`.
 `prototypes/ui-comparison` holds their shared playback engine, fixture, and
@@ -64,8 +64,10 @@ playback. The waveform and spectral surface derive from those samples. Text/ID
 spacing, intermediate ribbons, and the timing of individual frame reveals are
 illustrative choreography, not a recorded internal tensor trace. The preview
 uses this fixture only in Voice Loom. Sound Sculpture clears its previous
-terrain, sends your text to the board and waits for a validated new recording.
-Its waiting scan is illustrative; terrain and playback use the new PCM.
+terrain, sends your text to the board and grows the relief from incoming PCM.
+The progressive firmware reports the output length after acoustic inference;
+the plane follows actual received samples. Playback waits for final validation.
+See [the progressive design and setup](sound-sculpture-progressive.md).
 
 ## Checks
 

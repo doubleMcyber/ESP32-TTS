@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 from live_sculpture_bridge import LiveBridgeError, LiveSculptureBridge
 
 ROOT = Path(__file__).resolve().parents[1]
+NDJSON_TYPE = 'application/x-ndjson'
+NDJSON_WRITE_TIMEOUT = 0.25
+MAX_NDJSON_EVENT_BYTES = 256 * 1024
 
 
 def local_request(headers):
@@ -38,6 +41,41 @@ def local_request(headers):
         return True
     except (AttributeError, TypeError, ValueError):
         return False
+
+
+def accepts_ndjson(headers):
+    return any(part.split(';', 1)[0].strip().lower() == NDJSON_TYPE
+               for part in headers.get('Accept', '').split(','))
+
+
+class NdjsonStream:
+    def __init__(self, handler):
+        self.handler = handler
+        self.connected = True
+        handler.close_connection = True
+        try:
+            handler.connection.settimeout(NDJSON_WRITE_TIMEOUT)
+            handler.send_response(200)
+            handler.send_header('Content-Type', NDJSON_TYPE)
+            handler.send_header('Cache-Control', 'no-store')
+            handler.send_header('X-Content-Type-Options', 'nosniff')
+            handler.send_header('Connection', 'close')
+            handler.end_headers()
+        except OSError:
+            self.connected = False
+
+    def write(self, value):
+        if not self.connected:
+            return
+        data = json.dumps(value, separators=(',', ':')).encode() + b'\n'
+        if len(data) > MAX_NDJSON_EVENT_BYTES:
+            self.connected = False
+            return
+        try:
+            self.handler.wfile.write(data)
+            self.handler.wfile.flush()
+        except OSError:
+            self.connected = False
 
 
 def main():
@@ -178,10 +216,18 @@ footer{border-top:1px solid var(--line);padding-top:25px;margin-top:40px;color:v
                     any(not 32 <= ord(character) <= 126 for character in text)):
                 self.json_response(400, {'error': 'Text must be 1-96 printable ASCII characters.'})
                 return
-            try:
-                self.json_response(200, bridge.generate(text))
-            except LiveBridgeError as exc:
-                self.json_response(exc.status, {'error': exc.message})
+            if accepts_ndjson(self.headers):
+                stream = NdjsonStream(self)
+                try:
+                    result = bridge.generate(text, observer=stream.write)
+                    stream.write({'type': 'complete', **result})
+                except LiveBridgeError as exc:
+                    stream.write({'type': 'error', 'error': exc.message, 'status': exc.status})
+            else:
+                try:
+                    self.json_response(200, bridge.generate(text))
+                except LiveBridgeError as exc:
+                    self.json_response(exc.status, {'error': exc.message})
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f'Prototype comparison listening on http://{args.host}:{server.server_port}/', flush=True)

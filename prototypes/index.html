@@ -10,7 +10,7 @@
     /*
       THESIS: Generated speech becomes an object you can walk around.
       OWN-WORLD: A neutral optical plinth, cast relief, etched rules, and one precise green scan plane; material contrast follows the room's display setting.
-      STORY: Generate on the ESP32, wait for verified audio, then rotate, inspect, seek, and audition the PCM-derived terrain.
+      STORY: Generate on the ESP32, watch incoming PCM form a stable relief, then play and inspect the verified recording.
       FIRST VIEWPORT: The sculpture owns nearly the full screen; provenance floats above it and playback forms a low physical console below.
       FORM: Experience-mode spectral inspection table, the brief-selected direction; tightly staged as one artifact with controls at its edge.
     */
@@ -345,12 +345,12 @@
 
     <main class="scene-wrap">
       <canvas id="scene" tabindex="0" aria-label="Interactive three-dimensional spectral terrain" aria-describedby="scene-description"></canvas>
-      <p id="scene-description" class="visually-hidden">A rotatable relief whose height maps normalized energy from 96 time slices and 32 relative frequency bins computed from the captured PCM audio. Use Rotate or Inspect mode. Arrow keys rotate or select slices; plus and minus zoom; Enter auditions the selected slice.</p>
+      <p id="scene-description" class="visually-hidden">A rotatable relief whose height maps a fixed minus 72 to zero decibel amplitude scale across 96 time slices and 32 relative frequency bins. Only complete analysis windows from incoming PCM appear. The green plane marks audio received during generation, then playback position after verification. Use Rotate or Inspect mode. Arrow keys rotate or select slices; plus and minus zoom; Enter auditions the selected slice.</p>
       <div class="scene-meta">
         <span class="spec-label">PCM terrain · 96 × 32</span>
         <h1>Sound Sculpture</h1>
         <p>Drag to rotate. Pinch or scroll to zoom. Choose Inspect, then drag across a slice to seek.</p>
-        <p class="boundary">Each relief is shaped from a newly returned PCM WAV.</p>
+        <p class="boundary">Incoming PCM shapes the relief. Verified audio makes it playable.</p>
       </div>
       <div class="phase-rail">
         <output id="status" role="status">WAITING FOR ESP32</output>
@@ -372,7 +372,7 @@
         <div class="speech-field">
           <div class="field-label"><label for="speech-text">Text to speak</label><output id="text-count">6 / 96</output></div>
           <textarea id="speech-text" maxlength="96" rows="2" required aria-describedby="speech-help">Hello.</textarea>
-          <small id="speech-help">Short English phrases · up to 96 characters · output limited to 1.84 seconds</small>
+          <small id="speech-help">Short English phrases · up to 96 characters · output limited to 2.94 seconds</small>
         </div>
         <button id="run" type="submit">Generate</button>
         <div class="connection-copy">
@@ -639,12 +639,16 @@
           z: (bin / (bins - 1) - .5) * 1.88
         });
 
-        const hasSignal = state.phase === 'ready' && state.signal && state.signal.spectrum && state.signal.spectrum.length;
+        const hasSignal = state.signal && state.signal.spectrum && state.signal.availableFrames > 0;
+        let visibleFrames = 0;
+        while (hasSignal && visibleFrames < sampleFrames &&
+            Math.round(visibleFrames / (sampleFrames - 1) * 95) < state.signal.availableFrames &&
+            visibleFrames / (sampleFrames - 1) <= state.signal.receivedSamples / state.signal.samples.length) visibleFrames++;
         const heights = Array.from({ length: sampleFrames }, (_, frame) =>
           Array.from({ length: bins }, (_, bin) => hasSignal ? energyAt(state, frame, bin, sampleFrames, bins) : 0)
         );
         const points = heights.map((row, frame) => row.map((energy, bin) => project(world(frame, bin, energy))));
-        projectedSlices = hasSignal ? points : [];
+        projectedSlices = state.phase === 'ready' ? points : [];
 
         const floor = [world(0, 0, 0), world(sampleFrames - 1, 0, 0), world(sampleFrames - 1, bins - 1, 0), world(0, bins - 1, 0)].map(project);
         ctx.beginPath();
@@ -663,7 +667,7 @@
           light,
           side
         });
-        for (let frame = 0; frame < sampleFrames - 1; frame += 1) {
+        for (let frame = 0; frame < visibleFrames - 1; frame += 1) {
           for (let bin = 0; bin < bins - 1; bin += 1) {
             const corners = [points[frame][bin], points[frame + 1][bin], points[frame + 1][bin + 1], points[frame][bin + 1]];
             const average = (heights[frame][bin] + heights[frame + 1][bin] + heights[frame + 1][bin + 1] + heights[frame][bin + 1]) / 4;
@@ -676,8 +680,8 @@
             project(world(frame + 1, bin, 0)), project(world(frame, bin, 0))
           ], bin ? .28 : .38, true));
         }
-        for (let bin = 0; bin < bins - 1; bin += 1) {
-          [0, sampleFrames - 1].forEach((frame) => addFace([
+        for (let bin = 0; visibleFrames > 0 && bin < bins - 1; bin += 1) {
+          [0, visibleFrames - 1].forEach((frame) => addFace([
             points[frame][bin], points[frame][bin + 1],
             project(world(frame, bin + 1, 0)), project(world(frame, bin, 0))
           ], frame ? .31 : .4, true));
@@ -696,7 +700,7 @@
 
         ctx.lineWidth = width < 650 ? .55 : .7;
         ctx.strokeStyle = color('--scene-ridge');
-        for (let frame = 0; frame < sampleFrames; frame += 2) {
+        for (let frame = 0; frame < visibleFrames; frame += 2) {
           ctx.beginPath();
           points[frame].forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
           ctx.stroke();
@@ -704,16 +708,16 @@
         ctx.strokeStyle = color('--scene-cross');
         for (let bin = 0; bin < bins; bin += 4) {
           ctx.beginPath();
-          points.forEach((row, index) => index ? ctx.lineTo(row[bin].x, row[bin].y) : ctx.moveTo(row[bin].x, row[bin].y));
+          points.slice(0, visibleFrames).forEach((row, index) => index ? ctx.lineTo(row[bin].x, row[bin].y) : ctx.moveTo(row[bin].x, row[bin].y));
           ctx.stroke();
         }
 
         let planeRatio = null;
-        if (state.phase === 'working') planeRatio = reducedMotion ? .5 : ((state.elapsed || 0) * .18) % 1;
+        if (state.phase === 'working' && state.signal && state.signal.receivedSamples) planeRatio = state.progress;
         else if (state.phase === 'ready' && state.duration > 0) planeRatio = clamp((state.position || 0) / state.duration, 0, 1);
         if (planeRatio !== null) {
           const frameFloat = planeRatio * (sampleFrames - 1);
-          const frame = clamp(Math.round(frameFloat), 0, sampleFrames - 1);
+          const frame = clamp(frameFloat, 0, sampleFrames - 1);
           const plane = [world(frame, 0, 0), world(frame, bins - 1, 0), world(frame, bins - 1, 1.17), world(frame, 0, 1.17)].map(project);
           ctx.beginPath();
           plane.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
@@ -740,7 +744,8 @@
           ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(state.phase === 'working' ? 'ESP32 is generating…' : 'Generate speech to shape the sound', width / 2, height * (width < 650 ? .60 : .72));
+          ctx.fillText(state.phase === 'working' ? state.stage === 'vocoder' ? 'Waiting for the first audio block…'
+            : 'Waiting for ESP32 audio…' : 'Generate speech to shape the sound', width / 2, height * (width < 650 ? .60 : .72));
           return settling;
         }
         ctx.font = `600 ${width < 650 ? 8 : 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -757,7 +762,7 @@
         };
         axis({ x: -1.58, y: -.43, z: 1.08 }, { x: 1.58, y: -.43, z: 1.08 }, `TIME 0—${state.duration.toFixed(2)} s`, 'left');
         axis({ x: -1.72, y: -.43, z: -.94 }, { x: -1.72, y: -.43, z: .94 }, 'RELATIVE BIN 0—31', 'right');
-        axis({ x: -1.72, y: -.37, z: .94 }, { x: -1.72, y: .90, z: .94 }, 'NORMALIZED ENERGY 0—1', 'right');
+        axis({ x: -1.72, y: -.37, z: .94 }, { x: -1.72, y: .90, z: .94 }, 'LEVEL −72—0 dBFS', 'right');
         return settling;
       };
 

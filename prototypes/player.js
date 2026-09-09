@@ -113,6 +113,55 @@
     return {samples, sampleRate, duration, peaks, spectrum, spectrumFrames: frames, spectrumBins: bins};
   }
 
+  // A fixed time grid and fixed amplitude scale keep completed terrain immutable.
+  class ProgressiveSignal {
+    constructor(sampleCount, sampleRate = 16000) {
+      if (!Number.isInteger(sampleCount) || sampleCount < 160 || sampleCount > 294 * 160 || sampleRate !== 16000) {
+        throw new Error('Invalid progressive audio dimensions.');
+      }
+      this.samples = new Float32Array(sampleCount);
+      this.sampleRate = sampleRate;
+      this.duration = sampleCount / sampleRate;
+      this.spectrumFrames = 96; this.spectrumBins = 32;
+      this.spectrum = new Float32Array(96 * 32);
+      this.receivedSamples = 0; this.availableFrames = 0;
+      this.table = Array.from({length: 32}, (_, bin) => Array.from({length: 128}, (_, n) => {
+        const hann = .5 - .5 * Math.cos(2 * Math.PI * n / 127);
+        const angle = 2 * Math.PI * (bin + 1) * n / 128;
+        return [hann * Math.cos(angle), hann * Math.sin(angle)];
+      }));
+    }
+
+    append(offset, pcm) {
+      if (offset !== this.receivedSamples || !pcm.length || pcm.length % 2 || offset + pcm.length / 2 > this.samples.length) {
+        throw new Error('Audio blocks are missing, reordered, or too long.');
+      }
+      const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+      for (let i = 0; i < pcm.length / 2; i++) this.samples[offset + i] = view.getInt16(i * 2, true) / 32768;
+      this.receivedSamples += pcm.length / 2;
+      while (this.availableFrames < 96) {
+        const frame = this.availableFrames;
+        const start = Math.round(frame * (this.samples.length - 1) / 95) - 64;
+        // Pad only the real beginning/end, never the moving receive boundary.
+        if (Math.min(this.samples.length, start + 128) > this.receivedSamples) break;
+        for (let bin = 0; bin < 32; bin++) {
+          let real = 0, imaginary = 0;
+          for (let n = 0; n < 128; n++) {
+            const index = start + n;
+            const sample = index >= 0 && index < this.samples.length ? this.samples[index] : 0;
+            real += sample * this.table[bin][n][0];
+            imaginary -= sample * this.table[bin][n][1];
+          }
+          // Hann coherent gain: a full-scale bin-centred sine is 0 dBFS.
+          const db = 20 * Math.log10(Math.max(Math.hypot(real, imaginary) / 31.75, 1e-9));
+          this.spectrum[frame * 32 + bin] = Math.max(0, Math.min(1, (db + 72) / 72));
+        }
+        this.availableFrames++;
+      }
+      return this;
+    }
+  }
+
   class Player {
     constructor(options = {}) {
       this.host = options.host || root;
@@ -308,5 +357,5 @@
     }
   }
 
-  root.PrototypePlayer = {Player, parseAndVerifyWav, analyzeSignal, crc32};
+  root.PrototypePlayer = {Player, parseAndVerifyWav, analyzeSignal, ProgressiveSignal, crc32};
 })(typeof window !== 'undefined' ? window : globalThis);

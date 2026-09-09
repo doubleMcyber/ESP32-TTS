@@ -51,6 +51,18 @@ def check_begin(begin, nonce, text, hashes, exact):
     if not isinstance(boot, str) or not re.fullmatch(r"[0-9a-f]{16}", boot): raise AcceptanceError("BEGIN boot_id is not 16 lowercase hex digits")
     if isinstance(count, bool) or not isinstance(count, int) or count < 3: raise AcceptanceError("BEGIN id_count is invalid")
     if exact and count != len(HELLO_IDS): raise AcceptanceError("BEGIN Hello id_count is not 8")
+def check_stage(stage, nonce):
+    if set(stage) != {"nonce", "stage", "frames", "samples", "elapsed_us"}:
+        raise AcceptanceError("STAGE fields do not match the acoustic contract")
+    if stage.get("nonce") != nonce: raise AcceptanceError("STAGE nonce does not match request")
+    if stage.get("stage") != "acoustic_complete": raise AcceptanceError("STAGE name is not acoustic_complete")
+    frames, samples, elapsed = stage.get("frames"), stage.get("samples"), stage.get("elapsed_us")
+    if isinstance(frames, bool) or not isinstance(frames, int) or not 1 <= frames <= 294:
+        raise AcceptanceError("STAGE frames are outside 1..294")
+    if isinstance(samples, bool) or not isinstance(samples, int) or samples != frames * 160:
+        raise AcceptanceError("STAGE samples do not equal frames * 160")
+    if isinstance(elapsed, bool) or not isinstance(elapsed, int) or elapsed <= 0:
+        raise AcceptanceError("STAGE elapsed_us is not a positive integer")
 def check_end(end, nonce, pcm, id_count, exact):
     if len(pcm) & 1 or end.get("samples") != len(pcm) // 2: raise AcceptanceError("END samples do not match PCM byte count")
     expected = {"nonce": nonce, "id_count": id_count}
@@ -93,13 +105,18 @@ def save_wav(path, pcm):
         shape = (check.getframerate(), check.getnchannels(), check.getsampwidth(), check.getnframes())
         if shape != (16000, 1, 2, len(pcm) // 2) or check.readframes(shape[3]) != pcm: raise AcceptanceError("saved WAV does not match 16 kHz mono PCM16 input")
 def capture(serial, transport, directory, text, ending, hashes, timeout, exact,
-            diagnostics, allow_frame_limit=False, *, expect_frame_limit=False):
+            diagnostics, allow_frame_limit=False, *, expect_frame_limit=False,
+            observer=None):
     directory.mkdir()
     nonce = secrets.token_hex(8)
     result = {"accepted": False, "nonce": nonce, "text": text,
               "command_ending": "CRLF" if ending == b"\r\n" else "LF"}
     parser, raw, pcm = transport.FrameParser(), bytearray(), bytearray()
-    begin = end = error = None; post_at = None
+    begin = stage = end = error = None; post_at = None
+    started = time.monotonic(); receipts = []
+    def received(kind, **values):
+        receipts.append({"event": kind, "receipt_ms": round((time.monotonic() - started) * 1000, 3),
+                         "provisional": kind != "accepted", **values})
     print(f"capture {directory.name}: start", flush=True)
     try:
         command = f"H {nonce} {text}".encode("ascii") + ending
@@ -118,18 +135,53 @@ def capture(serial, transport, directory, text, ending, hashes, timeout, exact,
                 if frame.frame_type == transport.FRAME_BEGIN:
                     if begin is not None: raise AcceptanceError("duplicate BEGIN")
                     begin = transport.decode_json_object(frame.payload, "BEGIN")
+                    check_begin(begin, nonce, text, hashes, exact)
+                    if "progressive_pcm" in begin and not isinstance(begin["progressive_pcm"], bool):
+                        raise AcceptanceError("BEGIN progressive_pcm is not boolean")
+                    received("begin", nonce=nonce)
+                    if observer is not None: observer({"type": "begin", "metadata": dict(begin)})
+                elif frame.frame_type == transport.FRAME_STAGE:
+                    if begin is None or stage is not None or pcm:
+                        raise AcceptanceError("invalid STAGE placement")
+                    if begin.get("progressive_pcm") is not True:
+                        raise AcceptanceError("STAGE requires advertised progressive_pcm")
+                    stage = transport.decode_json_object(frame.payload, "STAGE")
+                    check_stage(stage, nonce)
+                    received("stage", nonce=nonce, frames=stage["frames"], samples=stage["samples"])
+                    if observer is not None: observer({"type": "stage", **stage})
                 elif frame.frame_type == transport.FRAME_PCM:
                     if begin is None or end is not None or not frame.payload or len(frame.payload) & 1:
                         raise AcceptanceError("invalid PCM frame placement or length")
+                    if begin.get("progressive_pcm") is True and stage is None:
+                        raise AcceptanceError("advertised progressive PCM arrived before STAGE")
+                    offset = len(pcm) // 2
+                    if stage is not None and offset + len(frame.payload) // 2 > stage["samples"]:
+                        raise AcceptanceError("PCM exceeds STAGE sample count")
                     pcm.extend(frame.payload)
+                    received("pcm", nonce=nonce, offset=offset, samples=len(frame.payload) // 2)
+                    if observer is not None:
+                        observer({"type": "pcm", "nonce": nonce, "offset": offset,
+                                  "pcm": frame.payload})
                 elif frame.frame_type == transport.FRAME_END:
                     if begin is None or end is not None: raise AcceptanceError("invalid END placement")
                     end = transport.decode_json_object(frame.payload, "END")
+                    if begin.get("progressive_pcm") is True and stage is None:
+                        raise AcceptanceError("advertised progressive capture ended without STAGE")
+                    if stage is not None and (end.get("frames") != stage["frames"] or
+                                              end.get("samples") != stage["samples"]):
+                        raise AcceptanceError("END frame or sample count disagrees with STAGE")
+                    received("end", nonce=nonce)
                     terminal = True; post_at = len(parser.serial_log)
-                else:
+                elif frame.frame_type == transport.FRAME_ERROR:
                     error = transport.decode_json_object(frame.payload, "ERROR")
                     if error.get("nonce") != nonce or not isinstance(error.get("error"), str): raise AcceptanceError("malformed device ERROR")
+                    if (begin is not None and begin.get("progressive_pcm") is True and
+                            error["error"] == "HQ frame limit" and (stage is not None or pcm)):
+                        raise AcceptanceError("HQ frame limit followed progressive audio data")
+                    received("error", nonce=nonce)
                     terminal = True; post_at = len(parser.serial_log)
+                else:
+                    raise AcceptanceError(f"unexpected frame type {frame.frame_type}")
         tail_deadline = min(deadline, time.monotonic() + 2.0)
         while time.monotonic() < tail_deadline:
             log = parser.serial_log[post_at:]
@@ -164,6 +216,7 @@ def capture(serial, transport, directory, text, ending, hashes, timeout, exact,
             if metrics["rms"] < transport.MIN_RMS_PCM: raise AcceptanceError("captured PCM is silent or near-silent")
             result.update(accepted=True, outcome="audio", end=end, crc32=crc, metrics=metrics,
                           global_heap_totals=totals, global_heap_acceptance="REPORTED ONLY")
+        received("accepted", nonce=nonce, outcome=result["outcome"])
         print(f"capture {directory.name}: {result['outcome']}", flush=True)
         return result
     except Exception as exc:
@@ -174,8 +227,10 @@ def capture(serial, transport, directory, text, ending, hashes, timeout, exact,
         (directory / "serial.raw").write_bytes(raw)
         (directory / "serial.log").write_bytes(parser.serial_log)
         if pcm: (directory / "pcm.raw").write_bytes(pcm)
-        for name, value in (("begin", begin), ("end", end), ("error", error)):
+        for name, value in (("begin", begin), ("stage", stage), ("end", end), ("error", error)):
             if value is not None: save(directory / f"{name}.json", value)
+        (directory / "event-timing.ndjson").write_text(
+            "".join(json.dumps(item, separators=(",", ":")) + "\n" for item in receipts))
         save(directory / "summary.json", result)
 def must_fail(name, action, error=AcceptanceError):
     try:

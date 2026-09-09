@@ -36,6 +36,8 @@
 #define SNT_HQ_KERNEL_PATH "width64-q8-f32-lowrank-fargan-lut"
 
 typedef int (*snt_pcm16_cb)(const int16_t *pcm, int n_samples, void *user);
+typedef int (*snt_hq_stage_cb)(int frames, int samples, int64_t elapsed_us,
+                               void *user);
 
 typedef struct {
     int frames;
@@ -95,6 +97,15 @@ snt_run_result_t snt_run_ids_hq(const int32_t *ids,
                                 void *user,
                                 snt_run_metrics_t *metrics,
                                 TickType_t wait_ticks);
+snt_run_result_t snt_run_ids_hq_progressive(const int32_t *ids,
+                                            int id_count,
+                                            int max_frames,
+                                            snt_pcm16_cb callback,
+                                            void *user,
+                                            snt_hq_stage_cb stage_callback,
+                                            void *stage_user,
+                                            snt_run_metrics_t *metrics,
+                                            TickType_t wait_ticks);
 snt_run_result_t snt_run_phrase(const snt_phrase_t *phrase,
                                 snt_pcm16_cb callback,
                                 void *user,

@@ -18,6 +18,10 @@
 #define HQ_FARGAN_RESIDENT_FLOAT_CACHE_MAX 22352U
 #define HQ_FARGAN_FEATURES 20
 #define HQ_FARGAN_FRAME_SAMPLES 160
+#define HQ_FARGAN_STREAM_BLOCK_SAMPLES 1280
+
+typedef int (*hq_fargan_audio_cb)(const float *audio, int n_samples,
+                                  void *user);
 
 typedef struct {
     const int8_t *weights;
@@ -37,6 +41,7 @@ enum {
     HQ_FARGAN_OK = 0,
     HQ_FARGAN_INVALID = -1,
     HQ_FARGAN_WORKSPACE = -2,
+    HQ_FARGAN_CALLBACK = -4,
 };
 
 int hq_fargan_init(hq_fargan_model *model,
@@ -51,5 +56,10 @@ int hq_fargan_synthesize(const hq_fargan_model *model,
                          const float *features, int frame_count,
                          float *audio, size_t audio_samples,
                          void *workspace, size_t workspace_bytes);
+int hq_fargan_synthesize_streaming(const hq_fargan_model *model,
+                                   const float *features, int frame_count,
+                                   float *audio, size_t audio_samples,
+                                   hq_fargan_audio_cb callback, void *user,
+                                   void *workspace, size_t workspace_bytes);
 
 #endif

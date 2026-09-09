@@ -29,6 +29,7 @@ FRAME_BEGIN = 1
 FRAME_PCM = 2
 FRAME_END = 3
 FRAME_ERROR = 4
+FRAME_STAGE = 5
 MAX_PAYLOAD = 4096
 SAMPLE_RATE = 22050
 CHANNELS = 1
@@ -142,7 +143,9 @@ class FrameParser:
                     raise ProtocolError("internal parser desynchronization")
                 if version != VERSION:
                     raise ProtocolError(f"unsupported frame version {version}")
-                if frame_type not in (FRAME_BEGIN, FRAME_PCM, FRAME_END, FRAME_ERROR):
+                if frame_type not in (
+                    FRAME_BEGIN, FRAME_PCM, FRAME_END, FRAME_ERROR, FRAME_STAGE
+                ):
                     raise ProtocolError(f"unknown frame type {frame_type}")
                 if flags != 0:
                     raise ProtocolError(f"frame {seq} has nonzero flags")

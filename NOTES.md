@@ -1488,3 +1488,39 @@ exact Hello and “Please read item one.” at 192 frames / 30,720 samples. The 
 sentence took 15.973645 seconds and is byte-identical to the earlier default
 render. The board remains on normal `650460b`; no diagnostic firmware remains
 flashed. Final source coverage and whitespace checks also passed.
+
+## 2026-09-08: progressive Sound Sculpture implementation
+
+The user asked to see the sculpture form while the ESP32 creates the waveform.
+Independent Sol and Astra investigations agreed that HQ previously buffered
+all audio before calling its serial sink. The incremental FARGAN loop makes
+real progression possible; animating only the old transfer would misrepresent it.
+
+The isolated branch `prototypes/sound-sculpture-progressive` starts at `00c01f2`.
+Commit `88642b1` imports the accepted prototype UI without reverting the recent
+294-frame, acoustic SRAM, strict capture and USB transport improvements.
+The worktree is `/private/tmp/esp32-sculpture-progressive-20260908`.
+New changes add a nonce-bound acoustic-complete frame and retained PCM callbacks
+during vocoder computation, NDJSON forwarding, and stable progressive geometry.
+The original buffered API remains for native HTTP. Full validation still gates
+playback. Detailed behavior is in `docs/sound-sculpture-progressive.md`.
+
+A fresh physical baseline confirmed normal `650460b`: Hello took 11.697996
+seconds, CRC32 `9652986c`. The original checkout's build directory was stale
+(`ecc5e69-dirty`), so the preserved rollback binary comes from the accepted
+`runs/audit-followup-20260908/normal-650460b.bin`, SHA-256
+`94840cd15d8e47baf2baf6e09112c5d1454acf720bd21d7d4caf47c0546647a6`.
+Evidence is under `/private/tmp/esp32-progressive-evidence-20260908/`.
+
+The first activation selected nonexistent Python 3.12 tooling. The last accepted
+build records the installed IDF Python 3.11.9 environment; activating that exact
+environment resolved it. CMake then needed escalation for process inspection.
+The first compiler pass rejected comparing two enum types in a static assertion;
+explicit integer casts preserved the assertion and fixed the build. A separate
+callback error code avoids collision with acoustic frame-limit failure.
+
+Host exact vocoder, callback parity/crop/failure, transport, fragmented capture,
+progressive UI and full fatal validation passed. The pre-existing LUT numerical
+diagnostic remains a documented failure, not a newly claimed numerical pass.
+Independent Astra review also executed disconnect/drain and stable canvas
+geometry checks. Hardware progression and Safari visual acceptance follow next.

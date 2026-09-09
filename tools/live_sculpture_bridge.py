@@ -61,7 +61,7 @@ class LiveSculptureBridge:
         message = value.get("error")
         return message if isinstance(message, str) and message else None
 
-    def generate(self, text):
+    def generate(self, text, observer=None):
         if not _CAPTURE_LOCK.acquire(blocking=False):
             raise LiveBridgeError(409, "ESP32 is busy generating another phrase; retry shortly.")
         directory = None
@@ -85,17 +85,25 @@ class LiveSculptureBridge:
                         503, "ESP32 unavailable; reconnect the configured USB device."
                     ) from exc
             try:
-                result = capture_hq.capture(
+                arguments = (
                     self.serial, capture_serial, directory, text, b"\n",
-                    capture_hq.manifest_hashes(ROOT), timeout=90, exact=False,
-                    diagnostics=False, allow_frame_limit=True)
+                    capture_hq.manifest_hashes(ROOT))
+                options = dict(timeout=90, exact=False, diagnostics=False,
+                               allow_frame_limit=True)
+                if observer is None:
+                    result = capture_hq.capture(*arguments, **options)
+                else:
+                    def forward(event):
+                        if event["type"] != "pcm":
+                            observer(event)
+                            return
+                        observer({"type": "pcm", "nonce": event["nonce"],
+                                  "offset": event["offset"],
+                                  "pcm_base64": base64.b64encode(event["pcm"]).decode("ascii")})
+                    result = capture_hq.capture(*arguments, **options, observer=forward)
             except Exception as exc:
                 self.close()
                 firmware_error = self._firmware_error(directory)
-                if firmware_error == "HQ frame limit":
-                    raise LiveBridgeError(
-                        422, "Text exceeds the device frame limit; try a shorter phrase."
-                    ) from exc
                 if firmware_error:
                     raise LiveBridgeError(
                         502, f"ESP32 reported: {firmware_error}; adjust the text and retry."

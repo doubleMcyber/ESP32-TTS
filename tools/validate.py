@@ -198,6 +198,14 @@ def main() -> int:
                          ["-O2", "-std=c99", "-Wall", "-Imain"])
             run("HQ vocoder exact", [str(fargan), *HQ_VOCODER, *FARGAN_FIXTURE])
 
+            progressive = temp / "fargan-progressive"
+            compile_case("HQ progressive vocoder build", progressive,
+                         ["tools/hq_progressive_test.c", "main/hq_fargan.c"],
+                         ["-O2", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                          "-Imain"])
+            run("HQ progressive vocoder", [str(progressive), *HQ_VOCODER,
+                                             FARGAN_FIXTURE[0]])
+
             nan_params = temp / "vocoder-params-nan.f32"
             mutate_float(HQ_VOCODER[1], nan_params, 384, float("nan"))
             rejected = run("HQ vocoder rejects NaN output", [str(fargan),
@@ -341,6 +349,8 @@ def main() -> int:
                 ["python3", "tools/request_contract_test.py"])
             run("binary serial transport sanitized", ["python3", "tools/serial_tx_test.py"])
             run("browser request and WAV contracts", ["node", "tools/web_ui_test.js"])
+            run("progressive capture and stream contracts", ["python3", "tools/progressive_capture_test.py"])
+            run("progressive sculpture contracts", ["node", "tools/progressive_ui_test.js"])
             run("architecture inventory regressions",
                 ["python3", "tools/arch_inventory_test.py"])
         print("\nValidation complete: all fatal gates passed; the LUT diagnostic "

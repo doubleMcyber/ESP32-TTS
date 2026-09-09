@@ -60,3 +60,9 @@ bridge and UI tests. Physical acceptance must show multiple PCM arrivals before
 END and a waveform identical to the accepted buffered output. Browser review
 must observe a partial relief while the device is still working. Host simulations
 alone do not establish either physical timing or iPhone playback latency.
+
+On September 8, firmware `189edd6` passed physical HQ acceptance. Hello produced
+18 PCM blocks, starting around 4.74 seconds and finishing around 11.80 seconds.
+Its audio matched the buffered reference byte for byte. Safari showed the relief
+at 0.24 seconds formed, 0.72 seconds formed, and completion, including in its
+390 by 844 responsive viewport. Actual iPhone playback latency remains unverified.

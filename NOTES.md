@@ -1523,4 +1523,40 @@ Host exact vocoder, callback parity/crop/failure, transport, fragmented capture,
 progressive UI and full fatal validation passed. The pre-existing LUT numerical
 diagnostic remains a documented failure, not a newly claimed numerical pass.
 Independent Astra review also executed disconnect/drain and stable canvas
-geometry checks. Hardware progression and Safari visual acceptance follow next.
+geometry checks.
+
+Physical acceptance passed on firmware `189edd6`, flashed application-only after
+preserving the accepted rollback image. The new application SHA-256 is
+`07045d12f9b57ce7951f94dd8efa0a07381eec586fd01590d8f49e4786d67b18`.
+The strict eight-request HQ suite accepted Hello, boundary input, CRLF, the
+250-frame quote/backslash phrase and the expected over-limit rejection.
+All Hello recordings and the longer phrase are byte-identical to their accepted
+buffered references. Hello arrives in 18 blocks, from about 4.737 to 11.80 seconds;
+the three measured runs have median synthesis time 11.800858 seconds. The longer
+phrase arrives in 32 blocks, from 8.218 to 20.958 seconds. Raw framing confirms
+PCM precedes the vocoder-complete log. Minimum checked stack headroom is 20,608
+bytes. Heap tracking was off; this run does not establish allocation diagnostics
+or repeat the legacy/native-HTTP physical suite.
+
+Physical evidence: `physical-189edd6/summary.json`, `physical-receipt.json`,
+`physical-acceptance.log`, and `flash-189edd6.log` under the evidence directory.
+`validate-final.log` records all fatal host gates passing, including both new
+progressive checks. Independent review used Astra, as the user requested
+Sol/Astra agents; it was not a cross-provider review.
+
+Native Safari at `http://127.0.0.1:8766/sculpture/` visibly showed a partial strip
+at 0.240/1.420 seconds formed, half the terrain at 0.720/1.420, then the completed
+relief and playback-finished state (Hello CRC32 `9652986c`, 11.795 seconds).
+The same partial-to-complete progression passed at Safari's 390 by 844 responsive
+viewport. Fresh reload also displayed the empty plinth correctly. An earlier
+blank canvas cleared after foregrounding the tab and pressing Reset; the cause
+was not established and no speculative patch was added. Independent lifecycle
+checks passed hidden startup, visibility changes and back-forward cache restore.
+Actual iPhone Safari playback latency and phone LAN access remain unverified.
+
+Preview PID 54508 owns port 8766 in this worktree, serving the original Loom
+checkout alongside the progressive Sculpture. Its log is `preview.log` and its
+captures are in `live-runs/` under the evidence directory. Keep the Mac running
+and `/dev/cu.usbmodem2101` connected. The original checkout remains untouched.
+The current Mac LAN address is `192.168.1.238`; the phone preview is
+`http://192.168.1.238:8766/sculpture/` when both devices can reach that network.

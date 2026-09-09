@@ -1585,3 +1585,9 @@ and after resetting the CUA session. No new visual pass is claimed. The unchange
 renderer retains its September 8 desktop/responsive physical-generation receipt.
 The server on port 8766 uses `/private/tmp/esp32-main-ui-20260909.log`; USB remains
 connected. Repository privacy and account `doubleMcyber` were verified through gh.
+
+Publication completed at `5f2d434`: both `main` and the integration branch were
+pushed, and GitHub's default branch is now `main`; the repository remains private.
+The normal checkout is on `main` with existing untracked work preserved. Final
+server PID 48172 runs from that checkout on port 8766, logs to
+`/private/tmp/esp32-main-ui-20260909-final.log`, and reports USB available/idle.

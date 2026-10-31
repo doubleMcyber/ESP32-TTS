@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: architecture-coverage
+        name: architecture source coverage
+        entry: python3 scripts/arch_inventory.py --check
+        language: system
+        pass_filenames: false
+        always_run: true

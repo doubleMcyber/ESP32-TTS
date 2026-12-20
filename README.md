@@ -163,3 +163,7 @@ sanitized check. Do not enable it as a qualified speed improvement without
 checking target PCM and timing. Its two completed device Hello runs were
 slower than the baseline; the incomplete sweep is retained in the evidence. Resident prefixes above 22,352 bytes are rejected
 to preserve at least 208 bytes of q8 SIMD staging.
+
+## Licence
+
+GPL-3.0. See [NOTICE.md](NOTICE.md) for credits to eSpeak-ng, sanoTTS (Ampixa), Kokoro-82M and Opus FARGAN, and [browser/](browser/) for the WebAssembly build.
